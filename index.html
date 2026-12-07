@@ -119,21 +119,21 @@
       const op = String(p.N02_004 || '').trim();
       const ln = String(p.N02_003 || '').trim();
 
-      // 1. 新干线绝对优先
+      if (op.includes('三陸') || ln.includes('リアス') || ln.includes('三陸')) {
+        return 'third_sector';
+      }
+
       if (c2 === '1') return 'shinkansen';
 
-      // 2. 强制公营名单（含东京Metro，解决其N02_002=4的误判）
       const publicNames = [
         '大阪市高速電気軌道', '大阪市交通局', '札幌市交通局', '札幌市', '京都市交通局', '名古屋市交通局', '神戸市交通局', '福岡市交通局', '横浜市交通局',
-        '東京地下鉄', '東京メトロ', '東京都交通局' // 新增：东京Metro强制归为公营
+        '東京地下鉄', '東京メトロ', '東京都交通局'
       ];
       if (publicNames.some(k => op.includes(k))) {
-        // 日暮里·舎人ライナー是都营的AGT，应归为单轨/新交通，而不是公营普通铁道
         if (op.includes('東京都交通局') && (ln.includes('日暮里') || ln.includes('舎人'))) return 'monorail';
         return 'public';
       }
 
-      // 3. 强制单轨/新交通名单（涵盖关东的第三部门单轨）
       const monorailNames = [
         'ポートアイランド', '六甲アイランド', '神戸新交通', '南港ポートタウン', 'ニュートラム', 'ポートタウン線',
         'ゆりかもめ', '東京臨海新交通', '東京モノレール', '大阪モノレール', '多摩都市モノレール', '千葉都市モノレール', '湘南モノレール',
@@ -141,29 +141,19 @@
       ];
       if (monorailNames.some(k => op.includes(k) || ln.includes(k))) return 'monorail';
 
-      // 4. 强制路面电车名单
-      const tramNames = ['富山港線', '富山地方鉄道', '都電荒川線', '阪堺電気軌道', '広島電鉄', '長崎電気軌道', '鹿児島市交通局', '豊橋鉄道', '万葉線', 'とさでん交通', '伊予鉄道', '土佐電交通'];
+      const tramNames = ['富山港線', '富山地方鉄道', '都電荒川線', '阪堺電気軌道', '広島電鉄', '長崎電気軌道', '鹿児島市交通局', '豊橋鉄道', '万葉線', 'とさでん交通', '伊予鉄道', '土佐電交通', '世田谷線'];
       if (tramNames.some(k => op.includes(k) || ln.includes(k)) && c1 === '21') return 'tram';
 
-      // 5. 常规逻辑：JR 优先
-      if (c2 === '2') return 'jr';
-      if (c1 === '11') return 'jr';
-
-      // 6. 常规物理制式：轨道、钢索
+      if (c2 === '2' || c1 === '11') return 'jr';
       if (c1 === '21') return 'tram';
       if (c1 === '13') return 'cable';
-
-      // 7. 常规单轨（若未被上面拦截）
       if (['14', '15', '16', '23'].includes(c1)) return 'monorail';
-
-      // 8. 剩余按运营主体分
       if (c2 === '3') return 'public';
       if (c2 === '4') return 'private';
       if (c2 === '5') return 'third_sector';
-
-      // 9. 兜底
       if (c1 === '12') return 'private';
-      return null;
+
+      return 'private';
     }
 
     const ACTIVE_LINE_STYLE = { color: '#f59e0b', weight: 12, opacity: 1 };
@@ -203,7 +193,20 @@
 
     async function loadFirstAvailableGeoJson(candidates) { const errors = []; for (const path of candidates) { try { const res = await fetch(path, { cache: 'no-store' }); if (!res.ok) { errors.push(`${path}（状态码 ${res.status}）`); continue; } const data = await res.json(); if (!data || !Array.isArray(data.features)) { errors.push(`${path}（数据格式不正确）`); continue; } return { data, path }; } catch (err) { errors.push(`${path}（${err.message}）`); } } return { data: null, path: null, errors }; }
 
-    function getRouteKey(p) { let lineName = String(p.N02_003 || '').trim(); let operator = String(p.N02_004 || '').trim(); if (!lineName) lineName = '未命名路线'; if (!operator) operator = '未知运营公司'; let key = `${operator}__${lineName}`; if (lineName === '未命名路线') key += `__${p.N02_001 || ''}_${p.N02_002 || ''}`; return key; }
+    function getRouteKey(p) {
+      let lineName = String(p.N02_003 || '').trim();
+      let operator = String(p.N02_004 || '').trim();
+
+      if (operator.includes('三陸') || lineName.includes('リアス') || lineName.includes('三陸')) {
+        return '三陸鉄道__リアス線';
+      }
+
+      if (!lineName) lineName = '未命名路线';
+      if (!operator) operator = '未知运营公司';
+      let key = `${operator}__${lineName}`;
+      if (lineName === '未命名路线') key += `__${p.N02_001 || ''}_${p.N02_002 || ''}`;
+      return key;
+    }
 
     function buildRouteIndex(geoJson) { routesMap.clear(); (geoJson?.features || []).forEach((feature) => { if (!feature || !feature.geometry) return; const p = feature.properties || {}; const type = determineRouteType(p); if (!type) return; const key = getRouteKey(p); if (!routesMap.has(key)) { routesMap.set(key, { key, lineName: p.N02_003 || '未命名路线', operator: p.N02_004 || '未知运营公司', originalC1: p.N02_001, originalC2: p.N02_002, type: type, features: [], bounds: null }); } const route = routesMap.get(key); route.features.push(feature); }); }
 
@@ -249,6 +252,7 @@
           buildRouteIndex(railLoaded.data);
           const railGeoJsonLayer = L.geoJSON(railLoaded.data, {
             renderer: railRenderer,
+            // 恢复了最普通的 filter，不再强行剔除任何线段
             filter: (feature) => Boolean(feature && feature.geometry && determineRouteType(feature.properties)),
             style: getDefaultLineStyle,
             onEachFeature: (feature, layer) => {
@@ -260,11 +264,14 @@
           });
           railGeoJsonLayer.addTo(railGroup);
         } else { hasError = true; errorText += '铁路路线数据读取失败。'; }
+        
         if (stationLoaded.data) {
           let stationRendered = 0;
           (stationLoaded.data.features || []).forEach((feature) => {
             if (!feature || !feature.geometry) return;
-            const p = feature.properties || {}; const type = determineRouteType(p); if (!type) return;
+            const p = feature.properties || {}; 
+            const type = determineRouteType(p); if (!type) return;
+            
             const gType = feature.geometry.type || 'Unknown'; const isPointLike = gType === 'Point' || gType === 'MultiPoint';
             let targets = [];
             if (isPointLike) { const coords = gType === 'Point' ? [feature.geometry.coordinates] : feature.geometry.coordinates; targets = coords.map(c => L.latLng(c[1], c[0])); }
@@ -283,7 +290,7 @@
       if (hasError) { statusEl.innerText = errorText; statusEl.classList.add('error'); } else { statusEl.style.display = 'none'; }
 
       registerLayer('railroad_section', { name: '铁路路线', color: '#2563eb', shape: 'line', visible: true, layerGroup: railGroup, pane: 'railPane' });
-      registerLayer('station_layer', { name: '车站位置（放大后显示）', color: '#f97316', shape: 'dot', visible: true, layerGroup: stationGroup, pane: 'stationPane' });
+      registerLayer('station_layer', { name: '车站', color: '#f97316', shape: 'dot', visible: true, layerGroup: stationGroup, pane: 'stationPane' });
       renderLayerControls(); renderLegend(); initTypeFilter(); renderResultList(searchRoutes());
       if (allBounds && allBounds.isValid()) map.fitBounds(allBounds.pad(0.05));
 
