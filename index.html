@@ -1,311 +1,1001 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>日本铁路地图</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <style>
-    * { box-sizing: border-box; }
-    html, body, .app-shell { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #1e293b; background: #f1f5f9; }
-    .leaflet-container svg path:focus, .leaflet-container svg path:focus-visible, .leaflet-container .leaflet-interactive:focus { outline: none !important; }
-    .app-shell { display: flex; position: relative; }
-    .sidebar { width: 340px; min-width: 300px; max-width: 390px; height: 100%; background: #ffffff; border-right: 1px solid #cbd5e1; display: flex; flex-direction: column; z-index: 500; transition: transform 0.25s ease; }
-    .sidebar-top-spacer { height: 14px; background: #ffffff; border-bottom: 1px solid #e2e8f0; }
-    .panel-section { padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
-    .section-title { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 8px; }
-    .search-group { display: flex; gap: 8px; margin-bottom: 8px; }
-    .input, .select { width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #fff; }
-    .input:focus, .select:focus { outline: none; border-color: #2563eb; }
-    .btn-select-all { padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; font-size: 13px; cursor: pointer; white-space: nowrap; }
-    .btn-select-all:hover { background: #e2e8f0; }
-    .result-meta { font-size: 11.5px; color: #64748b; margin-bottom: 4px; }
-    .result-list { max-height: 170px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; }
-    .result-item { padding: 7px 10px; font-size: 12.5px; border-bottom: 1px solid #e2e8f0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-    .result-item:last-child { border-bottom: none; }
-    .result-item:hover { background: #eff6ff; }
-    .result-item.active { background: #dbeafe; font-weight: 600; }
-    .result-sub { font-size: 11px; color: #64748b; }
-    .layer-list { display: flex; flex-direction: column; gap: 6px; }
-    .layer-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; padding: 4px 0; }
-    .layer-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-    .layer-swatch-line { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
-    .layer-swatch-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 3px; margin-right: 3px; }
-    .status-note { display: none; margin-top: 8px; font-size: 11.5px; line-height: 1.5; color: #1e293b; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; word-break: break-word; }
-    .status-note.error { display: block; color: #991b1b; background: #fef2f2; border-color: #fecaca; }
-    .detail-section { flex: 1; border-bottom: none; display: flex; flex-direction: column; justify-content: space-between; overflow-y: auto; }
-    .detail-box { font-size: 13px; line-height: 1.65; }
-    .detail-row { margin-bottom: 6px; }
-    .detail-label { color: #64748b; display: inline-block; width: 78px; }
-    .btn-secondary { width: 100%; margin-top: 10px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; font-size: 13px; cursor: pointer; }
-    .btn-secondary:hover { background: #e2e8f0; }
-    .muted { color: #64748b; margin: 0; }
-    .map-canvas { flex: 1; height: 100%; }
-    .menu-btn { display: none; position: absolute; top: 12px; right: 12px; z-index: 700; width: 42px; height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; color: #1e293b; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15); align-items: center; justify-content: center; }
-    .sidebar-backdrop { display: none; position: absolute; inset: 0; z-index: 450; background: rgba(15, 23, 42, 0.35); }
-    .map-legend { position: absolute; bottom: 30px; right: 20px; z-index: 1000; background: rgba(255, 255, 255, 0.95); border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15); font-size: 12px; min-width: 170px; cursor: default; }
-    .map-legend-title { font-weight: 700; color: #334155; margin-bottom: 8px; font-size: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
-    .map-legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #475569; cursor: pointer; transition: opacity 0.2s; user-select: none; }
-    .map-legend-row:hover { color: #1e293b; }
-    .map-legend-row.off { opacity: 0.4; }
-    .map-legend-row input[type="checkbox"] { cursor: pointer; margin: 0; }
-    .map-legend-line { width: 20px; height: 4px; border-radius: 2px; display: inline-block; }
-    @media (max-width: 768px) {
-      .sidebar { position: absolute; top: 0; left: 0; bottom: 0; width: 86%; max-width: 340px; min-width: 0; transform: translateX(-105%); box-shadow: 2px 0 16px rgba(15, 23, 42, 0.2); }
-      .sidebar.open { transform: translateX(0); }
-      .menu-btn { display: flex; }
-      .sidebar-backdrop.show { display: block; }
-      .map-legend { right: 10px; bottom: 20px; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>日本铁路地图</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+*{box-sizing:border-box}
+html,body,.app-shell{width:100%;height:100%;margin:0;padding:0;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1e293b;background:#f1f5f9}
+.leaflet-container svg path:focus,.leaflet-container svg path:focus-visible,.leaflet-container .leaflet-interactive:focus{outline:none!important}
+.app-shell{display:flex;position:relative}
+.sidebar{width:340px;min-width:300px;max-width:390px;height:100%;background:#fff;border-right:1px solid #cbd5e1;display:flex;flex-direction:column;z-index:500;transition:transform .25s ease;overflow-y:auto}
+.sidebar-top-spacer{height:42px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:flex-start;padding:0 12px;flex-shrink:0}
+.quiz-entry-btn{padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#1e293b;font-size:12px;cursor:pointer}
+.quiz-entry-btn:hover{background:#e2e8f0}
+.panel-section{padding:12px 16px;border-bottom:1px solid #e2e8f0;flex-shrink:0}
+.section-title{font-size:12px;font-weight:700;color:#475569;margin-bottom:8px}
+.search-group{display:flex;gap:8px;margin-bottom:8px}
+.input,.select{width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#fff}
+.input:focus,.select:focus{outline:none;border-color:#2563eb}
+.btn-select-all{padding:0 12px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#1e293b;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn-select-all:hover{background:#e2e8f0}
+.result-meta{font-size:11.5px;color:#64748b;margin-bottom:4px}
+.result-list{max-height:170px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc}
+.result-item{padding:7px 10px;font-size:12.5px;border-bottom:1px solid #e2e8f0;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.result-item:last-child{border-bottom:none}
+.result-item:hover{background:#eff6ff}
+.result-item.active{background:#dbeafe;font-weight:600}
+.result-sub{font-size:11px;color:#64748b}
+.layer-list{display:flex;flex-direction:column;gap:6px}
+.layer-row{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:4px 0}
+.layer-row label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.layer-swatch-line{width:16px;height:4px;border-radius:2px;display:inline-block}
+.layer-swatch-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:3px;margin-right:3px}
+.status-note{display:none;margin-top:8px;font-size:11.5px;line-height:1.5;color:#1e293b;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;word-break:break-word}
+.status-note.error{display:block;color:#991b1b;background:#fef2f2;border-color:#fecaca}
+.detail-section{flex:1;border-bottom:none;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto}
+.detail-box{font-size:13px;line-height:1.65}
+.detail-row{margin-bottom:6px}
+.detail-label{color:#64748b;display:inline-block;width:78px}
+.btn-secondary{width:100%;margin-top:10px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#1e293b;font-size:13px;cursor:pointer}
+.btn-secondary:hover{background:#e2e8f0}
+.muted{color:#64748b;margin:0}
+.map-area{flex:1;height:100%;position:relative;overflow:hidden}
+.map-canvas{width:100%;height:100%}
+.menu-btn{display:none;position:absolute;top:12px;right:12px;z-index:700;width:42px;height:42px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#1e293b;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.15);align-items:center;justify-content:center}
+.sidebar-backdrop{display:none;position:absolute;inset:0;z-index:450;background:rgba(15,23,42,.35)}
+.map-legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:rgba(255,255,255,.95);border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;box-shadow:0 4px 12px rgba(15,23,42,.15);font-size:12px;min-width:170px;cursor:default}
+.map-legend-title{font-weight:700;color:#334155;margin-bottom:8px;font-size:12px;border-bottom:1px solid #e2e8f0;padding-bottom:6px}
+.map-legend-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:#475569;cursor:pointer;transition:opacity .2s;user-select:none}
+.map-legend-row:hover{color:#1e293b}
+.map-legend-row.off{opacity:.4}
+.map-legend-row input[type=checkbox]{cursor:pointer;margin:0}
+.map-legend-line{width:20px;height:4px;border-radius:2px;display:inline-block}
+.quiz-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.quiz-btn-grid .btn-select-all{padding:7px 6px;text-align:center}
+.selected-layers-box{height:170px;min-height:170px;max-height:170px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc}
+.selected-layer-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid #e2e8f0;font-size:12px}
+.selected-layer-item:last-child{border-bottom:none}
+.selected-layer-swatch{width:16px;height:4px;border-radius:2px;flex-shrink:0}
+.selected-layer-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.selected-layer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#1e293b}
+.selected-layer-sub{font-size:11px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selected-layer-remove{border:none;background:transparent;color:#64748b;cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px;flex-shrink:0}
+.selected-layer-remove:hover{background:#fee2e2;color:#dc2626}
+.selected-layers-empty{padding:12px 8px;font-size:12px;color:#94a3b8;text-align:center}
+.sidebar-bottom-section{margin-top:auto;padding:12px 16px;border-top:1px solid #e2e8f0;background:#fff;flex-shrink:0}
+.quiz-hud{display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1100;background:rgba(255,255,255,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(203,213,225,.9);border-radius:12px;padding:8px 14px;box-shadow:0 4px 18px rgba(15,23,42,.15);align-items:center;gap:14px;max-width:calc(100% - 32px);font-size:13px;color:#1e293b;pointer-events:auto}
+.quiz-hud.show{display:flex}
+.hud-target-block{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.hud-label{font-size:12px;color:#64748b}
+.hud-target{font-size:20px;font-weight:800;color:#0f766e}
+.hud-stats{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;white-space:nowrap}
+.hud-divider{width:1px;height:22px;background:rgba(203,213,225,.9)}
+.quiz-toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;padding:10px 22px;border-radius:12px;font-size:15px;font-weight:700;z-index:1200;display:none;pointer-events:none;text-align:center;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quiz-toast.success{background:rgba(22,163,74,.94)}
+.quiz-toast.error{background:rgba(220,38,38,.94)}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:3000;justify-content:center;align-items:center}
+.modal-box{background:#fff;color:#1e293b;padding:25px 30px;border-radius:16px;text-align:center;border:1px solid #cbd5e1;box-shadow:0 15px 35px rgba(0,0,0,.3);width:360px;max-width:90vw;box-sizing:border-box}
+.modal-box h2{margin-top:0;font-size:20px}
+.btn{width:100%;padding:10px;margin-top:10px;border:none;border-radius:8px;font-weight:700;cursor:pointer;color:#fff;font-size:15px}
+.btn:hover{opacity:.9}
+.btn-restart{background:#dc2626}
+.btn-review{background:#ea580c}
+@media(max-width:900px){.quiz-hud{flex-wrap:wrap;justify-content:center;gap:8px;padding:6px 10px;top:8px}.hud-divider{display:none}.hud-target{font-size:17px}}
+@media(max-width:768px){.sidebar{position:absolute;top:0;left:0;bottom:0;width:86%;max-width:340px;min-width:0;transform:translateX(-105%);box-shadow:2px 0 16px rgba(15,23,42,.2)}.sidebar.open{transform:translateX(0)}.menu-btn{display:flex}.sidebar-backdrop.show{display:block}.map-legend{right:10px;bottom:20px}}
+</style>
 </head>
 <body>
-  <div class="app-shell">
-    <aside id="sidebar" class="sidebar">
-      <div class="sidebar-top-spacer"></div>
-      <section class="panel-section">
-        <div class="section-title">搜索与筛选</div>
-        <div class="search-group">
-          <input id="searchInput" type="text" class="input" placeholder="输入路线或公司" autocomplete="off" />
-          <button id="searchBtn" class="btn-select-all">全选</button>
+<div class="app-shell">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-top-spacer">
+      <button class="quiz-entry-btn" id="quizEntryBtn" onclick="toggleQuizSelectMode()">猜车站</button>
+    </div>
+
+    <section class="panel-section" id="quiz-panel" style="display:none">
+      <div id="quiz-select-controls">
+        <div class="result-meta" id="quiz-selected-info" style="margin-bottom:6px">已选 0 条线路</div>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">点击下方列表或地图上的线路可勾选</div>
+        <div class="quiz-btn-grid">
+          <button class="btn-select-all" onclick="startQuizFromSelection()">开始测验</button>
+          <button class="btn-select-all" onclick="clearQuizSelection()">清空已选</button>
         </div>
-        <select id="typeFilter" class="select" style="margin-bottom:8px;"><option value="">全部铁路类别</option></select>
-        <div id="resultMeta" class="result-meta"></div>
-        <div id="resultList" class="result-list"></div>
-      </section>
-      <section class="panel-section">
-        <div class="section-title">底图与图层</div>
-        <select id="basemapSelect" class="select" style="margin-bottom: 8px;">
-          <option value="m">Google Maps 标准</option><option value="p">Google Maps 地形</option><option value="y">Google Maps 卫星混合</option><option value="s">Google Maps 纯卫星</option><option value="osm">OpenStreetMap</option>
-        </select>
-        <div id="layerControls" class="layer-list"></div>
-        <div class="layer-row" style="margin-top: 8px; border-top: 1px dashed #cbd5e1; padding-top: 8px;">
-          <label style="font-weight: 600; color: #2563eb;"><input type="checkbox" id="focusModeToggle" /><span>选中时隐藏其他铁道及站点</span></label>
+      </div>
+
+      <div id="quiz-play-controls" style="display:none">
+        <div class="quiz-btn-grid" style="margin-top:0;margin-bottom:10px">
+          <button class="btn-select-all" onclick="restartCurrentQuiz()">重新开始</button>
+          <button class="btn-select-all" onclick="backToQuizSelect()">重新选线</button>
         </div>
-        <div id="statusNote" class="status-note"></div>
-      </section>
-      <section class="panel-section detail-section">
-        <div class="section-title">当前选中详情</div>
-        <div id="detailBox" class="detail-box"><p class="muted">点击地图上的铁路线、车站，或点击上方搜索结果查看详情。</p></div>
-        <button id="resetViewBtn" type="button" class="btn-secondary">重置视图与筛选</button>
-      </section>
-    </aside>
-    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
-    <button id="menuBtn" type="button" class="menu-btn" aria-label="打开查询面板">☰</button>
+      </div>
+
+      <div id="quiz-selected-layers-wrap" style="margin-top:12px">
+        <div class="section-title" style="margin-bottom:6px">已选线路</div>
+        <div id="quiz-selected-layers" class="selected-layers-box">
+          <div class="selected-layers-empty">尚未选择线路</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-section" id="search-filter-section">
+      <div class="section-title">搜索与筛选</div>
+      <div class="search-group">
+        <input id="searchInput" type="text" class="input" placeholder="输入路线或公司" autocomplete="off" />
+        <button id="searchBtn" class="btn-select-all">全选</button>
+      </div>
+      <select id="typeFilter" class="select" style="margin-bottom:8px"><option value="">全部铁路类别</option></select>
+      <div id="resultMeta" class="result-meta"></div>
+      <div id="resultList" class="result-list"></div>
+    </section>
+
+    <section class="panel-section" id="basemap-layer-section">
+      <div class="section-title">底图与图层</div>
+      <select id="basemapSelect" class="select" style="margin-bottom:8px">
+        <option value="m">Google Maps 标准</option>
+        <option value="p">Google Maps 地形</option>
+        <option value="y">Google Maps 卫星混合</option>
+        <option value="s">Google Maps 纯卫星</option>
+        <option value="osm">OpenStreetMap</option>
+      </select>
+      <div id="layerControls" class="layer-list"></div>
+      <div id="statusNote" class="status-note"></div>
+    </section>
+
+    <section class="panel-section detail-section" id="detail-section">
+      <div class="section-title">当前选中详情</div>
+      <div id="detailBox" class="detail-box"><p class="muted">点击地图上的铁路线、车站，或点击上方搜索结果查看详情。</p></div>
+      <button id="resetViewBtn" type="button" class="btn-secondary">重置视图与筛选</button>
+    </section>
+
+    <div class="sidebar-bottom-section">
+      <div class="layer-row" style="padding:0">
+        <label style="font-weight:600;color:#2563eb">
+          <input type="checkbox" id="focusModeToggle" />
+          <span>选中时隐藏其他铁道及站点</span>
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+  <button id="menuBtn" type="button" class="menu-btn" aria-label="打开查询面板">☰</button>
+
+  <div class="map-area">
     <main id="map" class="map-canvas"></main>
-    <div class="map-legend" id="mapLegend"><div class="map-legend-title">铁路类别</div><div id="legendBody"></div></div>
+    <div id="quizHud" class="quiz-hud">
+      <div class="hud-target-block">
+        <span class="hud-label">目标车站</span>
+        <span id="hudTarget" class="hud-target">--</span>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-stats">
+        <span id="hudProgress">进度 0/0</span>
+        <span>·</span>
+        <span id="hudMistakes">失误 0/2</span>
+      </div>
+    </div>
+    <div class="map-legend" id="mapLegend">
+      <div class="map-legend-title">铁路类别</div>
+      <div id="legendBody"></div>
+    </div>
+    <div id="quiz-toast" class="quiz-toast"></div>
   </div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const INITIAL_VIEW = { center: [36.2, 138.2], zoom: 5 };
-    const RAIL_CANDIDATES = ['./N02-23_RailroadSection.geojson', './N02-23_RailroadSection.json'];
-    const STATION_CANDIDATES = ['./N02-23_Station.geojson', './N02-23_Station.json'];
+</div>
 
-    const ROUTE_TYPES = {
-      shinkansen: { label: '新干线', color: '#dc2626', weight: 6 },
-      jr: { label: 'JR在来线', color: '#16a34a', weight: 6 },
-      private: { label: '民营铁道', color: '#2563eb', weight: 6 },
-      public: { label: '公营铁道', color: '#0891b2', weight: 6 },
-      third_sector: { label: '第三部门铁道', color: '#7c3aed', weight: 6 },
-      monorail: { label: '单轨/新交通', color: '#db2777', weight: 6 },
-      tram: { label: '路面电车（轨道）', color: '#ea580c', weight: 6 },
-      cable: { label: '钢索铁道（缆车）', color: '#b45309', weight: 5 }
-    };
+<div class="modal-overlay" id="qz-gameover-modal">
+  <div class="modal-box">
+    <h2 id="qz-gameover-title" style="color:#008751">游戏结束</h2>
+    <p style="font-size:18px;margin:18px 0"><span>最终成绩：</span><span id="qz-final-score" style="color:#008751;font-weight:700">(0/0)</span></p>
+    <button class="btn btn-review" id="qz-review-btn" onclick="reviewQuizWrongAnswers()" style="display:none">回顾错题</button>
+    <button class="btn btn-restart" onclick="restartCurrentQuiz()">重新开始</button>
+  </div>
+</div>
 
-    function determineRouteType(p) {
-      if (!p) return null;
-      const c1 = String(p.N02_001 || '').trim();
-      const c2 = String(p.N02_002 || '').trim();
-      const op = String(p.N02_004 || '').trim();
-      const ln = String(p.N02_003 || '').trim();
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const INITIAL_VIEW = { center: [36.2, 138.2], zoom: 5 };
+const RAIL_CANDIDATES = ['./N02-23_RailroadSection.geojson','./N02-23_RailroadSection.json'];
+const STATION_CANDIDATES = ['./N02-23_Station.geojson','./N02-23_Station.json'];
 
-      if (op.includes('三陸') || ln.includes('リアス') || ln.includes('三陸')) {
-        return 'third_sector';
-      }
+const ROUTE_TYPES = {
+  shinkansen:{label:'新干线',color:'#dc2626',weight:6},
+  jr:{label:'JR在来线',color:'#16a34a',weight:6},
+  private:{label:'民营铁道',color:'#2563eb',weight:6},
+  public:{label:'公营铁道',color:'#0891b2',weight:6},
+  third_sector:{label:'第三部门铁道',color:'#7c3aed',weight:6},
+  monorail:{label:'单轨/新交通',color:'#db2777',weight:6},
+  tram:{label:'路面电车（轨道）',color:'#ea580c',weight:6},
+  cable:{label:'钢索铁道（缆车）',color:'#b45309',weight:5}
+};
 
-      if (c2 === '1') return 'shinkansen';
+function determineRouteType(p) {
+  if (!p) return null;
+  const c1 = String(p.N02_001 || '').trim();
+  const c2 = String(p.N02_002 || '').trim();
+  const op = String(p.N02_004 || '').trim();
+  const ln = String(p.N02_003 || '').trim();
 
-      const publicNames = [
-        '大阪市高速電気軌道', '大阪市交通局', '札幌市交通局', '札幌市', '京都市交通局', '名古屋市交通局', '神戸市交通局', '福岡市交通局', '横浜市交通局',
-        '東京地下鉄', '東京メトロ', '東京都交通局'
-      ];
-      if (publicNames.some(k => op.includes(k))) {
-        if (op.includes('東京都交通局') && (ln.includes('日暮里') || ln.includes('舎人'))) return 'monorail';
-        return 'public';
-      }
+  if (op.includes('近畿日本鉄道') && (ln.includes('けいはんな') || ln.includes('東大阪') || (ln.includes('生駒') && c1 === '21'))) return 'private';
+  if (op.includes('伊予鉄道') && (ln.includes('城北') || ln.includes('松山市内'))) return 'tram';
+  if (op.includes('三陸') || ln.includes('リアス') || ln.includes('三陸')) return 'third_sector';
+  if (c2 === '1') return 'shinkansen';
 
-      const monorailNames = [
-        'ポートアイランド', '六甲アイランド', '神戸新交通', '南港ポートタウン', 'ニュートラム', 'ポートタウン線',
-        'ゆりかもめ', '東京臨海新交通', '東京モノレール', '大阪モノレール', '多摩都市モノレール', '千葉都市モノレール', '湘南モノレール',
-        '埼玉新都市交通', 'ニューシャトル', '広島高速交通', 'アストラムライン', '舞浜リゾートライン', 'ディズニーリゾートライン', 'ユーカリが丘', '山万', '沖縄都市モノレール', 'ゆいレール'
-      ];
-      if (monorailNames.some(k => op.includes(k) || ln.includes(k))) return 'monorail';
+  const publicNames = ['大阪市高速電気軌道','大阪市交通局','札幌市交通局','札幌市','京都市交通局','名古屋市交通局','神戸市交通局','福岡市交通局','横浜市交通局','東京地下鉄','東京メトロ','東京都交通局'];
+  if (publicNames.some(k => op.includes(k))) {
+    if (op.includes('東京都交通局') && (ln.includes('日暮里') || ln.includes('舎人'))) return 'monorail';
+    return 'public';
+  }
 
-      const tramNames = ['富山港線', '富山地方鉄道', '都電荒川線', '阪堺電気軌道', '広島電鉄', '長崎電気軌道', '鹿児島市交通局', '豊橋鉄道', '万葉線', 'とさでん交通', '伊予鉄道', '土佐電交通', '世田谷線'];
-      if (tramNames.some(k => op.includes(k) || ln.includes(k)) && c1 === '21') return 'tram';
+  const monorailNames = ['ポートアイランド','六甲アイランド','神戸新交通','南港ポートタウン','ニュートラム','ポートタウン線','ゆりかもめ','東京臨海新交通','東京モノレール','大阪モノレール','多摩都市モノレール','千葉都市モノレール','湘南モノレール','埼玉新都市交通','ニューシャトル','広島高速交通','アストラムライン','舞浜リゾートライン','ディズニーリゾートライン','ユーカリが丘','山万','沖縄都市モノレール','ゆいレール'];
+  if (monorailNames.some(k => op.includes(k) || ln.includes(k))) return 'monorail';
 
-      if (c2 === '2' || c1 === '11') return 'jr';
-      if (c1 === '21') return 'tram';
-      if (c1 === '13') return 'cable';
-      if (['14', '15', '16', '23'].includes(c1)) return 'monorail';
-      if (c2 === '3') return 'public';
-      if (c2 === '4') return 'private';
-      if (c2 === '5') return 'third_sector';
-      if (c1 === '12') return 'private';
+  const tramNames = ['富山港線','富山地方鉄道','都電荒川線','阪堺電気軌道','広島電鉄','長崎電気軌道','鹿児島市交通局','豊橋鉄道','万葉線','とさでん交通','伊予鉄道','土佐電交通','世田谷線'];
+  if (tramNames.some(k => op.includes(k) || ln.includes(k)) && c1 === '21') return 'tram';
 
-      return 'private';
+  if (c2 === '2' || c1 === '11') return 'jr';
+  if (c1 === '21') return 'tram';
+  if (c1 === '13') return 'cable';
+  if (['14','15','16','23'].includes(c1)) return 'monorail';
+  if (c2 === '3') return 'public';
+  if (c2 === '4') return 'private';
+  if (c2 === '5') return 'third_sector';
+  if (c1 === '12') return 'private';
+  return 'private';
+}
+
+const ACTIVE_LINE_STYLE = { color:'#f59e0b', weight:12, opacity:1 };
+const STATION_DEFAULT_STYLE = { radius:8, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
+const STATION_ACTIVE_STYLE = { radius:14, fillColor:'#facc15', color:'#b45309', weight:2, opacity:1, fillOpacity:1 };
+const QUIZ_STATION_STYLE = { radius:9, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
+const QUIZ_MAX_MISTAKES = 2;
+
+const isMobileView = () => window.matchMedia('(max-width: 768px)').matches;
+const map = L.map('map').setView(INITIAL_VIEW.center, INITIAL_VIEW.zoom);
+L.DomEvent.disableClickPropagation($('mapLegend'));
+L.DomEvent.disableClickPropagation($('quizHud'));
+L.DomEvent.disableScrollPropagation($('quizHud'));
+
+map.createPane('railPane'); map.getPane('railPane').style.zIndex = 400;
+map.createPane('stationPane'); map.getPane('stationPane').style.zIndex = 450;
+const railRenderer = L.svg({ pane:'railPane', padding:.5 });
+const stationRenderer = L.svg({ pane:'stationPane', padding:.5 });
+
+const createGoogleLayer = lyrs => L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&hl=zh-CN&x={x}&y={y}&z={z}`, { subdomains:['0','1','2','3'], attribution:'Leaflet | Google Maps', maxZoom:20 });
+const createOsmLayer = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap contributors', maxZoom:19 });
+let currentGoogleLayer = createGoogleLayer('m').addTo(map);
+
+$('basemapSelect').addEventListener('change', e => {
+  const next = e.target.value || 'm';
+  if (currentGoogleLayer) map.removeLayer(currentGoogleLayer);
+  currentGoogleLayer = next === 'osm' ? createOsmLayer() : createGoogleLayer(next);
+  currentGoogleLayer.addTo(map);
+});
+
+const sidebar = $('sidebar'), backdrop = $('sidebarBackdrop'), menuBtn = $('menuBtn');
+const openSidebar = () => { sidebar.classList.add('open'); backdrop.classList.add('show'); };
+const closeSidebar = () => { sidebar.classList.remove('open'); backdrop.classList.remove('show'); };
+menuBtn.addEventListener('click', () => sidebar.classList.contains('open') ? closeSidebar() : openSidebar());
+backdrop.addEventListener('click', closeSidebar);
+
+const routesMap = new Map();
+const layersRegistry = new Map();
+const railGroup = L.layerGroup().addTo(map);
+const stationGroup = L.layerGroup().addTo(map);
+const allRailPolylines = [];
+const allStationMarkers = [];
+const routeStationCounts = new Map();
+
+let selectedRoutes = new Set();
+let visibleRouteTypes = new Set(Object.keys(ROUTE_TYPES));
+let activeStationMarker = null;
+let isStationLayerChecked = true;
+
+let appMode = 'map';
+let quizSelectedRouteKeys = new Set();
+let quizAllQuestions = [];
+let quizQuestions = [];
+let quizQuestionIndex = 0, quizCorrect = 0, quizTotal = 0, quizMistakes = 0;
+let quizWaiting = false, quizPlaying = false;
+let quizCurrentTarget = '';
+let quizWrongAnswers = [];
+let quizToastTimer = null, quizFlashTimer = null, quizAdvanceTimer = null;
+
+const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const getStationName = p => String((p && (p.N02_005 || p.station_name || p.name)) || '').trim();
+const cloneBounds = b => (!b || !b.isValid || !b.isValid()) ? null : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+const extendBounds = (target,b) => { const c = cloneBounds(b); if (!c) return target; return target ? target.extend(c) : c; };
+const getLineStyle = f => { const t = determineRouteType(f && f.properties); if (!t) return null; const i = ROUTE_TYPES[t]; return { color:i.color, weight:i.weight, opacity:.85 }; };
+
+const clearQuizTimers = () => {
+  if (quizFlashTimer) { clearTimeout(quizFlashTimer); quizFlashTimer = null; }
+  if (quizAdvanceTimer) { clearTimeout(quizAdvanceTimer); quizAdvanceTimer = null; }
+};
+
+const updateStationPaneVisibility = () => {
+  const pane = map.getPane('stationPane'); if (!pane) return;
+  if (appMode === 'quiz') { pane.style.display = ''; return; }
+  pane.style.display = (isStationLayerChecked && map.getZoom() >= 10) ? '' : 'none';
+};
+map.on('zoomend', updateStationPaneVisibility);
+map.on('click', () => { if (appMode === 'map') { selectedRoutes.clear(); refreshMapState(); } });
+
+const registerLayer = (id,{name,color='#2563eb',shape='line',visible=true,layerGroup,pane}) => {
+  layersRegistry.set(id,{id,name,color,shape,visible,layerGroup,pane});
+  if (layerGroup) layerGroup.addTo(map);
+  if (pane) {
+    const el = map.getPane(pane);
+    if (id === 'station_layer') { isStationLayerChecked = visible; updateStationPaneVisibility(); }
+    else if (el) el.style.display = visible ? '' : 'none';
+  }
+};
+const setLayerVisible = (id,visible) => {
+  const item = layersRegistry.get(id); if (!item) return;
+  item.visible = visible;
+  if (id === 'station_layer') { isStationLayerChecked = visible; updateStationPaneVisibility(); }
+  else if (item.pane) { const el = map.getPane(item.pane); if (el) el.style.display = visible ? '' : 'none'; }
+  else if (item.layerGroup) {
+    if (visible) { if (!map.hasLayer(item.layerGroup)) item.layerGroup.addTo(map); }
+    else if (map.hasLayer(item.layerGroup)) map.removeLayer(item.layerGroup);
+  }
+};
+
+async function loadFirstAvailableGeoJson(candidates) {
+  const errors = [];
+  for (const path of candidates) {
+    try {
+      const res = await fetch(path,{cache:'no-store'});
+      if (!res.ok) { errors.push(`${path}（状态码 ${res.status}）`); continue; }
+      const data = await res.json();
+      if (!data || !Array.isArray(data.features)) { errors.push(`${path}（数据格式不正确）`); continue; }
+      return { data, path };
+    } catch (err) { errors.push(`${path}（${err.message}）`); }
+  }
+  return { data:null, path:null, errors };
+}
+
+function getRouteKey(p) {
+  let lineName = String(p.N02_003 || '').trim();
+  let operator = String(p.N02_004 || '').trim();
+  if (operator.includes('三陸') || lineName.includes('リアス') || lineName.includes('三陸')) return '三陸鉄道__リアス線';
+  if (!lineName) lineName = '未命名路线';
+  if (!operator) operator = '未知运营公司';
+  let key = `${operator}__${lineName}`;
+  if (lineName === '未命名路线') key += `__${p.N02_001 || ''}_${p.N02_002 || ''}`;
+  return key;
+}
+
+function buildRouteIndex(geoJson) {
+  routesMap.clear();
+  (geoJson?.features || []).forEach(feature => {
+    if (!feature || !feature.geometry) return;
+    const p = feature.properties || {};
+    const type = determineRouteType(p); if (!type) return;
+    const key = getRouteKey(p);
+    if (!routesMap.has(key)) routesMap.set(key,{key,lineName:p.N02_003 || '未命名路线',operator:p.N02_004 || '未知运营公司',type,features:[],bounds:null});
+    routesMap.get(key).features.push(feature);
+  });
+}
+
+function getFeatureCenter(feature) {
+  let minLat=Infinity,maxLat=-Infinity,minLng=Infinity,maxLng=-Infinity;
+  const walk = coords => {
+    if (!Array.isArray(coords)) return;
+    if (typeof coords[0] === 'number') {
+      const lng=coords[0], lat=coords[1];
+      if (lat<minLat) minLat=lat; if (lat>maxLat) maxLat=lat;
+      if (lng<minLng) minLng=lng; if (lng>maxLng) maxLng=lng;
+      return;
+    }
+    coords.forEach(walk);
+  };
+  if (feature.geometry && feature.geometry.coordinates) walk(feature.geometry.coordinates);
+  if (minLat === Infinity) return null;
+  return L.latLng((minLat+maxLat)/2,(minLng+maxLng)/2);
+}
+
+function applyMarker(marker, styleObj, radius) {
+  if (!marker) return;
+  marker.setStyle(styleObj);
+  if (typeof marker.setRadius === 'function' && typeof radius === 'number') marker.setRadius(radius);
+  const el = marker.getElement(); if (el) el.style.pointerEvents = 'auto';
+}
+function hideMarker(marker) {
+  if (!marker) return;
+  marker.setStyle({ opacity:0, fillOpacity:0, weight:0 });
+  if (typeof marker.setRadius === 'function') marker.setRadius(1);
+  const el = marker.getElement(); if (el) el.style.pointerEvents = 'none';
+}
+function hideLine(lyr) {
+  lyr.setStyle({ opacity:0, fillOpacity:0, weight:0 });
+  const el = lyr.getElement(); if (el) el.style.pointerEvents = 'none';
+}
+function setLinePointer(lyr, enabled) {
+  const el = lyr.getElement(); if (el) el.style.pointerEvents = enabled ? 'auto' : 'none';
+}
+
+function setStationTooltipsEnabled(enabled) {
+  allStationMarkers.forEach(m => {
+    if (enabled) {
+      if (!m._tooltipBound) { m.bindTooltip(m._tooltipText,{sticky:true}); m._tooltipBound = true; }
+    } else {
+      if (m._tooltipBound) { m.unbindTooltip(); m._tooltipBound = false; }
+      m.closeTooltip();
+    }
+  });
+}
+
+function refreshMapState() {
+  const isMap = appMode === 'map';
+  const isQuiz = appMode === 'quiz';
+  const focus = $('focusModeToggle').checked;
+  const activeSet = isMap ? selectedRoutes : quizSelectedRouteKeys;
+  const hasSel = activeSet.size > 0;
+
+  if (activeStationMarker) { applyMarker(activeStationMarker, STATION_DEFAULT_STYLE, 8); activeStationMarker = null; }
+
+  allRailPolylines.forEach(lyr => {
+    const p = lyr.feature.properties || {};
+    const type = determineRouteType(p); if (!type) return;
+    const key = getRouteKey(p);
+    const vis = visibleRouteTypes.has(type);
+    const sel = activeSet.has(key);
+    if (!vis) { hideLine(lyr); return; }
+
+    if (isQuiz) {
+      const base = getLineStyle(lyr.feature) || { color:'#2563eb', weight:4, opacity:.85 };
+      if (sel) { lyr.setStyle(base); if (lyr.bringToFront) lyr.bringToFront(); }
+      else if (focus) hideLine(lyr);
+      else lyr.setStyle(base);
+      setLinePointer(lyr,false);
+      return;
     }
 
-    const ACTIVE_LINE_STYLE = { color: '#f59e0b', weight: 12, opacity: 1 };
-    const STATION_DEFAULT_STYLE = { radius: 8, fillColor: '#f97316', color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 1 };
-    const STATION_ACTIVE_STYLE = { radius: 14, fillColor: '#facc15', color: '#b45309', weight: 2, opacity: 1, fillOpacity: 1 };
-    const isMobileView = () => window.matchMedia('(max-width: 768px)').matches;
-    const map = L.map('map').setView(INITIAL_VIEW.center, INITIAL_VIEW.zoom);
-    L.DomEvent.disableClickPropagation(document.getElementById('mapLegend'));
-    map.createPane('railPane'); map.getPane('railPane').style.zIndex = 400;
-    map.createPane('stationPane'); map.getPane('stationPane').style.zIndex = 450;
-    const railRenderer = L.svg({ pane: 'railPane', padding: 0.5 });
-    const stationRenderer = L.svg({ pane: 'stationPane', padding: 0.5 });
+    if (sel) {
+      lyr.setStyle(ACTIVE_LINE_STYLE);
+      if (lyr.bringToFront) lyr.bringToFront();
+      setLinePointer(lyr,true);
+    } else if (focus && hasSel) {
+      hideLine(lyr);
+    } else {
+      lyr.setStyle(getLineStyle(lyr.feature));
+      setLinePointer(lyr,true);
+    }
+  });
 
-    function createGoogleLayer(lyrs = 'm') { return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&hl=zh-CN&x={x}&y={y}&z={z}`, { subdomains: ['0', '1', '2', '3'], attribution: 'Leaflet | Google Maps', maxZoom: 20 }); }
-    function createOsmLayer() { return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }); }
-    let currentGoogleLayer = createGoogleLayer('m').addTo(map);
-    document.getElementById('basemapSelect').addEventListener('change', (e) => { const next = e.target.value || 'm'; if (currentGoogleLayer) map.removeLayer(currentGoogleLayer); currentGoogleLayer = next === 'osm' ? createOsmLayer() : createGoogleLayer(next); currentGoogleLayer.addTo(map); });
+  allStationMarkers.forEach(m => {
+    const p = m.feature.properties || {};
+    const type = determineRouteType(p); if (!type) return;
+    const key = m._routeKey;
+    const vis = visibleRouteTypes.has(type);
+    const sel = activeSet.has(key);
 
-    const sidebar = document.getElementById('sidebar'); const backdrop = document.getElementById('sidebarBackdrop'); const menuBtn = document.getElementById('menuBtn');
-    function openSidebar() { sidebar.classList.add('open'); backdrop.classList.add('show'); } function closeSidebar() { sidebar.classList.remove('open'); backdrop.classList.remove('show'); }
-    menuBtn.addEventListener('click', () => { if (sidebar.classList.contains('open')) closeSidebar(); else openSidebar(); }); backdrop.addEventListener('click', closeSidebar);
+    if (isQuiz) {
+      if (sel) applyMarker(m, QUIZ_STATION_STYLE, 9);
+      else hideMarker(m);
+      return;
+    }
 
-    const routesMap = new Map(); const layersRegistry = new Map(); const railGroup = L.layerGroup(); const stationGroup = L.layerGroup();
-    const allRailPolylines = []; const allStationMarkers = [];
-    let selectedRoutes = new Set(); let visibleRouteTypes = new Set(Object.keys(ROUTE_TYPES));
-    let activeStationMarker = null; let isStationLayerChecked = true;
+    const hide = !vis || (focus && hasSel && !sel);
+    if (hide) hideMarker(m);
+    else applyMarker(m, STATION_DEFAULT_STYLE, 8);
+  });
 
-    function cloneBounds(b) { if (!b || !b.isValid || !b.isValid()) return null; return L.latLngBounds(b.getSouthWest(), b.getNorthEast()); }
-    function extendBounds(target, b) { const copy = cloneBounds(b); if (!copy) return target; return target ? target.extend(copy) : copy; }
-    function getDefaultLineStyle(feature) { const p = feature ? feature.properties : null; const type = determineRouteType(p); if (!type) return null; const info = ROUTE_TYPES[type]; return { color: info.color, weight: info.weight, opacity: 0.85 }; }
-    function updateStationPaneVisibility() { const stationPane = map.getPane('stationPane'); if (!stationPane) return; const show = isStationLayerChecked && map.getZoom() >= 10; stationPane.style.display = show ? '' : 'none'; }
-    map.on('zoomend', updateStationPaneVisibility);
-    map.on('click', () => { selectedRoutes.clear(); refreshMapState(); });
+  updateStationPaneVisibility();
 
-    function registerLayer(id, { name, color = '#2563eb', shape = 'line', visible = true, layerGroup, pane }) { layersRegistry.set(id, { id, name, color, shape, visible, layerGroup, pane }); if (layerGroup) layerGroup.addTo(map); if (pane) { const paneEl = map.getPane(pane); if (id === 'station_layer') { isStationLayerChecked = visible; updateStationPaneVisibility(); } else if (paneEl) { paneEl.style.display = visible ? '' : 'none'; } } }
-    function setLayerVisible(id, visible) { const item = layersRegistry.get(id); if (!item) return; item.visible = visible; if (id === 'station_layer') { isStationLayerChecked = visible; updateStationPaneVisibility(); } else if (item.pane) { const paneEl = map.getPane(item.pane); if (paneEl) paneEl.style.display = visible ? '' : 'none'; } else if (item.layerGroup) { if (visible) { if (!map.hasLayer(item.layerGroup)) item.layerGroup.addTo(map); } else if (map.hasLayer(item.layerGroup)) { map.removeLayer(item.layerGroup); } } }
+  if (isMap) {
+    document.querySelectorAll('.result-item').forEach(el => el.classList.remove('active'));
+    selectedRoutes.forEach(k => {
+      const el = document.querySelector(`.result-item[data-key="${CSS.escape(k)}"]`);
+      if (el) el.classList.add('active');
+    });
+    if (selectedRoutes.size === 0) renderRouteDetail(null);
+    else if (selectedRoutes.size === 1) renderRouteDetail(routesMap.get(selectedRoutes.values().next().value));
+    else {
+      const box = $('detailBox');
+      let total = 0; const ops = new Set();
+      selectedRoutes.forEach(k => { const r=routesMap.get(k); if(r){ total+=r.features.length; ops.add(r.operator); } });
+      box.innerHTML = `<div class="detail-row"><span class="detail-label">选中状态</span><strong style="color:#2563eb">多选路线</strong></div><div class="detail-row"><span class="detail-label">路线数量</span>共 ${selectedRoutes.size} 条路线</div><div class="detail-row"><span class="detail-label">涉及公司</span>${ops.size} 家</div><div class="detail-row"><span class="detail-label">包含区段</span>共 ${total} 个区段</div>`;
+    }
+  }
+}
 
-    async function loadFirstAvailableGeoJson(candidates) { const errors = []; for (const path of candidates) { try { const res = await fetch(path, { cache: 'no-store' }); if (!res.ok) { errors.push(`${path}（状态码 ${res.status}）`); continue; } const data = await res.json(); if (!data || !Array.isArray(data.features)) { errors.push(`${path}（数据格式不正确）`); continue; } return { data, path }; } catch (err) { errors.push(`${path}（${err.message}）`); } } return { data: null, path: null, errors }; }
+function renderRouteDetail(route) {
+  const box = $('detailBox');
+  if (!route) { box.innerHTML = '<p class="muted">点击地图上的铁路线、车站，或点击上方搜索结果查看详情。</p>'; return; }
+  const t = ROUTE_TYPES[route.type];
+  box.innerHTML = `<div class="detail-row"><span class="detail-label">路线类型</span><strong style="color:${t.color}">${t.label}</strong></div><div class="detail-row"><span class="detail-label">路线名称</span><strong>${route.lineName}</strong></div><div class="detail-row"><span class="detail-label">运营公司</span>${route.operator}</div><div class="detail-row"><span class="detail-label">包含区段</span>共 ${route.features.length} 个区段</div>`;
+}
+function renderStationDetail(props) {
+  const box = $('detailBox');
+  const stationName = props.N02_005 || props.station_name || props.name || '未命名车站';
+  const lineName = props.N02_003 || '-', operator = props.N02_004 || '-';
+  const type = determineRouteType(props);
+  const t = type ? ROUTE_TYPES[type] : null;
+  box.innerHTML = `<div class="detail-row"><span class="detail-label">类型</span><strong>车站</strong></div><div class="detail-row"><span class="detail-label">车站名称</span><strong>${stationName}</strong></div><div class="detail-row"><span class="detail-label">所属路线</span>${lineName}</div><div class="detail-row"><span class="detail-label">运营公司</span>${operator}</div><div class="detail-row"><span class="detail-label">路线类型</span><strong style="color:${t ? t.color : 'inherit'}">${t ? t.label : '未知'}</strong></div>`;
+}
 
-    function getRouteKey(p) {
-      let lineName = String(p.N02_003 || '').trim();
-      let operator = String(p.N02_004 || '').trim();
+function selectSingleRoute(route, { flyToBounds = true } = {}) {
+  if (appMode !== 'map' || !route || !visibleRouteTypes.has(route.type)) return;
+  selectedRoutes.clear(); selectedRoutes.add(route.key);
+  refreshMapState();
+  if (flyToBounds && route.bounds && route.bounds.isValid()) map.fitBounds(route.bounds.pad(.15));
+  if (isMobileView()) closeSidebar();
+}
+function selectStation(marker, props) {
+  if (appMode !== 'map') return;
+  selectedRoutes.clear();
+  refreshMapState();
+  activeStationMarker = marker;
+  applyMarker(marker, STATION_ACTIVE_STYLE, 14);
+  if (marker.bringToFront) marker.bringToFront();
+  renderStationDetail(props || {});
+  if (isMobileView()) closeSidebar();
+}
 
-      if (operator.includes('三陸') || lineName.includes('リアス') || lineName.includes('三陸')) {
-        return '三陸鉄道__リアス線';
+function searchRoutes({ keyword = '', routeType = '' } = {}) {
+  const kw = keyword.trim().toLowerCase();
+  const list = [];
+  for (const route of routesMap.values()) {
+    if (!visibleRouteTypes.has(route.type)) continue;
+    const matchType = !routeType || route.type === routeType;
+    const matchKw = !kw || route.lineName.toLowerCase().includes(kw) || route.operator.toLowerCase().includes(kw);
+    if (matchType && matchKw) list.push(route);
+  }
+  list.sort((a,b) => a.lineName.localeCompare(b.lineName,'ja'));
+  return list;
+}
+
+const updateSelectInfo = () => { const el=$('quiz-selected-info'); if(el) el.innerText=`已选 ${quizSelectedRouteKeys.size} 条线路`; };
+function syncSelectListUI() {
+  document.querySelectorAll('#resultList .result-item').forEach(el => {
+    const isSel = quizSelectedRouteKeys.has(el.dataset.key);
+    el.classList.toggle('active', isSel);
+    const chk = el.querySelector('input[type="checkbox"]');
+    if (chk) chk.checked = isSel;
+  });
+  updateSelectInfo();
+}
+
+function renderResultList(routes) {
+  const listEl = $('resultList'), metaEl = $('resultMeta');
+  if (!routesMap.size) { metaEl.textContent=''; listEl.innerHTML='<div class="result-item"><span class="result-sub">暂未加载到路线数据</span></div>'; return; }
+
+  let effective = routes;
+  if (appMode === 'select') effective = routes.filter(r => (routeStationCounts.get(r.key) || 0) > 0);
+
+  metaEl.textContent = `共 ${effective.length} 条路线`;
+  const slice = effective.slice(0,100);
+  if (!slice.length) { listEl.innerHTML='<div class="result-item"><span class="result-sub">没有匹配的路线，请换个关键词或类别。</span></div>'; return; }
+
+  listEl.innerHTML = slice.map(r => {
+    const t = ROUTE_TYPES[r.type];
+    const isSel = appMode === 'select' ? quizSelectedRouteKeys.has(r.key) : (appMode === 'map' ? selectedRoutes.has(r.key) : false);
+    const chk = appMode === 'select' ? `<input type="checkbox" ${isSel?'checked':''} style="pointer-events:none;vertical-align:middle;margin-right:4px" />` : '';
+    return `<div class="result-item ${isSel?'active':''}" data-key="${escHtml(r.key)}"><span>${chk}${escHtml(r.lineName)}</span><span class="result-sub">${escHtml(r.operator)} · <span style="color:${t.color};font-weight:600">${t.label}</span></span></div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.result-item[data-key]').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.key;
+      if (appMode === 'select') toggleQuizRouteSelection(key);
+      else if (appMode === 'map') selectSingleRoute(routesMap.get(key), { flyToBounds:true });
+    });
+  });
+
+  if (appMode === 'select') syncSelectListUI();
+}
+
+function renderSelectedRouteLayers() {
+  const box = $('quiz-selected-layers'); if (!box) return;
+  const keys = Array.from(quizSelectedRouteKeys).filter(k => routesMap.has(k));
+  if (!keys.length) { box.innerHTML = '<div class="selected-layers-empty">尚未选择线路</div>'; return; }
+
+  const allowRemove = appMode === 'select';
+  box.innerHTML = keys.map(key => {
+    const route = routesMap.get(key);
+    const info = ROUTE_TYPES[route.type] || ROUTE_TYPES.private;
+    const count = routeStationCounts.get(key) || 0;
+    const removeBtn = allowRemove
+      ? `<button class="selected-layer-remove" title="移除" onclick="removeQuizRouteSelection(decodeURIComponent('${encodeURIComponent(key)}'))">×</button>`
+      : '';
+    return `<div class="selected-layer-item"><span class="selected-layer-swatch" style="background:${info.color}"></span><div class="selected-layer-main"><div class="selected-layer-name">${escHtml(route.lineName)}</div><div class="selected-layer-sub">${escHtml(route.operator)} · ${count}站</div></div>${removeBtn}</div>`;
+  }).join('');
+}
+
+function renderLayerControls() {
+  const container = $('layerControls');
+  container.innerHTML = Array.from(layersRegistry.values()).map(item => {
+    const swatch = item.shape === 'dot' ? `<span class="layer-swatch-dot" style="background:${item.color}"></span>` : `<span class="layer-swatch-line" style="background:${item.color}"></span>`;
+    return `<div class="layer-row"><label><input type="checkbox" data-layer-id="${item.id}" ${item.visible?'checked':''} />${swatch}<span>${item.name}</span></label></div>`;
+  }).join('');
+  container.querySelectorAll('input[type="checkbox"]').forEach(chk => chk.addEventListener('change', e => setLayerVisible(e.target.dataset.layerId, e.target.checked)));
+}
+
+function renderLegend() {
+  const box = $('legendBody');
+  box.innerHTML = Object.entries(ROUTE_TYPES).map(([type,info]) => `<label class="map-legend-row" id="legend-row-${type}"><input type="checkbox" class="legend-checkbox" data-type="${type}" checked /><span class="map-legend-line" style="background:${info.color}"></span><span>${info.label}</span></label>`).join('');
+  box.querySelectorAll('.legend-checkbox').forEach(chk => {
+    chk.addEventListener('change', e => {
+      if (appMode === 'quiz') { e.target.checked = true; return; }
+      const type = e.target.dataset.type;
+      const row = $(`legend-row-${type}`);
+      if (e.target.checked) { visibleRouteTypes.add(type); row.classList.remove('off'); }
+      else {
+        visibleRouteTypes.delete(type); row.classList.add('off');
+        selectedRoutes.forEach(k => { const r=routesMap.get(k); if(r && r.type===type) selectedRoutes.delete(k); });
+        if (appMode === 'select') {
+          quizSelectedRouteKeys.forEach(k => { const r=routesMap.get(k); if(r && r.type===type) quizSelectedRouteKeys.delete(k); });
+          renderSelectedRouteLayers();
+          updateSelectInfo();
+        }
       }
+      refreshMapState();
+      handleFilterChange();
+    });
+  });
+}
 
-      if (!lineName) lineName = '未命名路线';
-      if (!operator) operator = '未知运营公司';
-      let key = `${operator}__${lineName}`;
-      if (lineName === '未命名路线') key += `__${p.N02_001 || ''}_${p.N02_002 || ''}`;
-      return key;
+function initTypeFilter() {
+  const select = $('typeFilter');
+  select.innerHTML = '<option value="">全部铁路类别</option>';
+  Object.entries(ROUTE_TYPES).forEach(([type,info]) => {
+    const opt = document.createElement('option'); opt.value=type; opt.textContent=info.label; select.appendChild(opt);
+  });
+}
+const handleFilterChange = () => renderResultList(searchRoutes({ keyword:$('searchInput').value, routeType:$('typeFilter').value }));
+
+function doSelectAll() {
+  const keyword = $('searchInput').value, railType = $('typeFilter').value;
+  if (appMode === 'select') {
+    const list = searchRoutes({ keyword, routeType:railType }).filter(r => (routeStationCounts.get(r.key) || 0) > 0);
+    quizSelectedRouteKeys.clear();
+    list.forEach(r => quizSelectedRouteKeys.add(r.key));
+    refreshMapState();
+    renderSelectedRouteLayers();
+    renderResultList(searchRoutes({ keyword, routeType:railType }));
+    return;
+  }
+  if (appMode !== 'map') return;
+  const list = searchRoutes({ keyword, routeType:railType });
+  if (!list.length) return;
+  selectedRoutes.clear();
+  const bounds = L.latLngBounds([]);
+  list.forEach(r => { selectedRoutes.add(r.key); if (r.bounds && r.bounds.isValid()) bounds.extend(r.bounds); });
+  refreshMapState();
+  if (bounds.isValid()) map.fitBounds(bounds.pad(.15));
+}
+
+function updateModeUI() {
+  $('quizEntryBtn').innerText = appMode === 'map' ? '猜车站' : '返回';
+  $('quiz-panel').style.display = (appMode === 'select' || appMode === 'quiz') ? '' : 'none';
+  $('search-filter-section').style.display = (appMode === 'map' || appMode === 'select') ? '' : 'none';
+  $('basemap-layer-section').style.display = appMode === 'map' ? '' : 'none';
+  $('detail-section').style.display = appMode === 'map' ? '' : 'none';
+  $('quizHud').classList.toggle('show', appMode === 'quiz');
+  $('quiz-select-controls').style.display = appMode === 'select' ? '' : 'none';
+  $('quiz-play-controls').style.display = appMode === 'quiz' ? '' : 'none';
+  $('mapLegend').style.display = appMode === 'quiz' ? 'none' : '';
+  if (appMode === 'quiz') updateQuizHud();
+  renderSelectedRouteLayers();
+  updateSelectInfo();
+}
+
+function updateQuizHud() {
+  $('hudTarget').innerText = quizCurrentTarget || '--';
+  $('hudProgress').innerText = `进度 ${quizCorrect}/${quizTotal}`;
+  $('hudMistakes').innerText = `失误 ${Math.min(quizMistakes, QUIZ_MAX_MISTAKES)}/${QUIZ_MAX_MISTAKES}`;
+}
+
+const toggleQuizSelectMode = () => appMode === 'map' ? enterQuizSelectMode() : exitQuizToMap();
+
+function enterQuizSelectMode() {
+  clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
+  selectedRoutes.clear();
+  appMode = 'select'; quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  for (const k of [...quizSelectedRouteKeys]) {
+    if (!routesMap.has(k) || (routeStationCounts.get(k) || 0) <= 0) quizSelectedRouteKeys.delete(k);
+  }
+  setStationTooltipsEnabled(false);
+  updateModeUI();
+  refreshMapState();
+  handleFilterChange();
+}
+
+function exitQuizToMap() {
+  clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
+  quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  appMode='map'; selectedRoutes.clear();
+  setStationTooltipsEnabled(true);
+  updateModeUI();
+  refreshMapState();
+  handleFilterChange();
+  setTimeout(() => map.invalidateSize(),60);
+}
+
+function backToQuizSelect() {
+  clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
+  quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  appMode='select';
+  setStationTooltipsEnabled(false);
+  updateModeUI();
+  refreshMapState();
+  handleFilterChange();
+}
+
+function toggleQuizRouteSelection(key) {
+  if (appMode !== 'select' || !routesMap.has(key) || (routeStationCounts.get(key) || 0) <= 0) return;
+  quizSelectedRouteKeys.has(key) ? quizSelectedRouteKeys.delete(key) : quizSelectedRouteKeys.add(key);
+  refreshMapState();
+  renderSelectedRouteLayers();
+  syncSelectListUI();
+}
+function removeQuizRouteSelection(key) {
+  if (appMode !== 'select' || !quizSelectedRouteKeys.has(key)) return;
+  quizSelectedRouteKeys.delete(key);
+  refreshMapState();
+  renderSelectedRouteLayers();
+  syncSelectListUI();
+}
+function clearQuizSelection() {
+  if (appMode !== 'select') return;
+  quizSelectedRouteKeys.clear();
+  refreshMapState();
+  renderSelectedRouteLayers();
+  syncSelectListUI();
+}
+
+function startQuizFromSelection() {
+  const valid = new Set();
+  quizSelectedRouteKeys.forEach(k => { if (routesMap.has(k) && (routeStationCounts.get(k) || 0) > 0) valid.add(k); });
+  if (!valid.size) { showQuizToast('请先选择至少一条有车站数据的线路','error',1600); return; }
+  quizSelectedRouteKeys = valid;
+
+  const names = new Set();
+  allStationMarkers.forEach(m => { if (quizSelectedRouteKeys.has(m._routeKey) && m._stationName) names.add(m._stationName); });
+  if (!names.size) { showQuizToast('所选线路没有可用车站','error',1600); return; }
+
+  clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
+  quizAllQuestions = Array.from(names);
+  quizQuestions = [...quizAllQuestions].sort(() => .5 - Math.random());
+  quizTotal = quizQuestions.length;
+  quizQuestionIndex=0; quizCorrect=0; quizMistakes=0; quizWrongAnswers=[];
+  quizWaiting=false; quizPlaying=true; quizCurrentTarget='';
+  appMode='quiz';
+  setStationTooltipsEnabled(false);
+  updateModeUI();
+  loadNextQuizQuestion();
+}
+
+function loadNextQuizQuestion() {
+  if (appMode !== 'quiz' || !quizPlaying) return;
+  clearQuizTimers(); hideQuizToast();
+  if (quizQuestionIndex >= quizQuestions.length) { endQuizGameplay(); return; }
+  quizMistakes=0; quizWaiting=false;
+  quizCurrentTarget = quizQuestions[quizQuestionIndex];
+  refreshMapState();
+  updateQuizHud();
+}
+
+function endQuizGameplay() {
+  clearQuizTimers(); quizPlaying=false; quizWaiting=false; hideQuizToast();
+  $('qz-gameover-title').innerText='游戏结束';
+  $('qz-final-score').innerText=`(${quizCorrect}/${quizTotal})`;
+  const btn=$('qz-review-btn');
+  if (quizWrongAnswers.length) { btn.innerText=`回顾错题 (${quizWrongAnswers.length})`; btn.style.display='block'; }
+  else btn.style.display='none';
+  $('qz-gameover-modal').style.display='flex';
+  quizCurrentTarget=''; updateQuizHud();
+}
+
+function restartCurrentQuiz() {
+  if (appMode !== 'quiz') return;
+  clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
+  quizQuestions=[...quizAllQuestions].sort(() => .5 - Math.random());
+  quizTotal=quizQuestions.length; quizQuestionIndex=0; quizCorrect=0; quizMistakes=0; quizWrongAnswers=[];
+  quizWaiting=false; quizPlaying=true; quizCurrentTarget='';
+  loadNextQuizQuestion();
+}
+
+function reviewQuizWrongAnswers() {
+  $('qz-gameover-modal').style.display='none'; hideQuizToast();
+  refreshMapState();
+  const bounds=L.latLngBounds([]);
+  allStationMarkers.forEach(m => {
+    if (quizSelectedRouteKeys.has(m._routeKey) && quizWrongAnswers.includes(m._stationName)) {
+      applyMarker(m,{...QUIZ_STATION_STYLE,radius:12,fillColor:'#dc2626',fillOpacity:.95,color:'#ffffff',weight:2},12);
+      if (m.bringToFront) m.bringToFront();
+      bounds.extend(m.getLatLng());
     }
+  });
+  if (bounds.isValid()) map.fitBounds(bounds,{maxZoom:13,padding:[50,50],animate:true});
+}
 
-    function buildRouteIndex(geoJson) { routesMap.clear(); (geoJson?.features || []).forEach((feature) => { if (!feature || !feature.geometry) return; const p = feature.properties || {}; const type = determineRouteType(p); if (!type) return; const key = getRouteKey(p); if (!routesMap.has(key)) { routesMap.set(key, { key, lineName: p.N02_003 || '未命名路线', operator: p.N02_004 || '未知运营公司', originalC1: p.N02_001, originalC2: p.N02_002, type: type, features: [], bounds: null }); } const route = routesMap.get(key); route.features.push(feature); }); }
+function centerOnTargetStation() {
+  const targets = allStationMarkers.filter(m => quizSelectedRouteKeys.has(m._routeKey) && m._stationName === quizCurrentTarget);
+  if (!targets.length) return;
+  refreshMapState();
+  const bounds=L.latLngBounds([]);
+  targets.forEach(m => {
+    applyMarker(m,{...QUIZ_STATION_STYLE,radius:13,fillColor:'#facc15',color:'#b45309',weight:2.5},13);
+    if (m.bringToFront) m.bringToFront();
+    bounds.extend(m.getLatLng());
+  });
+  if (targets.length===1) map.setView(targets[0].getLatLng(),Math.max(map.getZoom(),13),{animate:true});
+  else if (bounds.isValid()) map.fitBounds(bounds,{maxZoom:13,padding:[50,50],animate:true});
+}
 
-    function getFeatureCenter(feature) { let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity; const walk = (coords) => { if (!Array.isArray(coords)) return; if (typeof coords[0] === 'number') { const lng = coords[0]; const lat = coords[1]; if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng; return; } coords.forEach(walk); }; if (feature.geometry && feature.geometry.coordinates) walk(feature.geometry.coordinates); if (minLat === Infinity) return null; return L.latLng((minLat + maxLat) / 2, (minLng + maxLng) / 2); }
+function handleQuizStationClick(marker, props) {
+  if (appMode !== 'quiz' || !quizPlaying || quizWaiting) return;
+  const val = marker._stationName || getStationName(props);
+  if (!val) return;
 
-    function refreshMapState() {
-      const focusMode = document.getElementById('focusModeToggle').checked; const hasSelection = selectedRoutes.size > 0;
-      document.querySelectorAll('.result-item').forEach(el => el.classList.remove('active'));
-      if (activeStationMarker) { activeStationMarker.setStyle(STATION_DEFAULT_STYLE); activeStationMarker = null; }
-      allRailPolylines.forEach(lyr => { const p = lyr.feature.properties || {}; const type = determineRouteType(p); if (!type) return; const key = getRouteKey(p); const isTypeVisible = visibleRouteTypes.has(type); const isSelected = selectedRoutes.has(key); if (!isTypeVisible) { lyr.setStyle({ opacity: 0, fillOpacity: 0, weight: 0 }); if (lyr.getElement()) lyr.getElement().style.pointerEvents = 'none'; } else if (isSelected) { lyr.setStyle(ACTIVE_LINE_STYLE); if (lyr.bringToFront) lyr.bringToFront(); if (lyr.getElement()) lyr.getElement().style.pointerEvents = 'auto'; } else { const baseStyle = getDefaultLineStyle(lyr.feature); if (focusMode && hasSelection) { lyr.setStyle({ ...baseStyle, opacity: 0, fillOpacity: 0, weight: 0 }); if (lyr.getElement()) lyr.getElement().style.pointerEvents = 'none'; } else { lyr.setStyle(baseStyle); if (lyr.getElement()) lyr.getElement().style.pointerEvents = 'auto'; } } });
-      allStationMarkers.forEach(marker => { const p = marker.feature.properties || {}; const type = determineRouteType(p); if (!type) return; const key = getRouteKey(p); const isTypeVisible = visibleRouteTypes.has(type); const isSelected = selectedRoutes.has(key); if (!isTypeVisible || (focusMode && hasSelection && !isSelected)) { marker.setStyle({ opacity: 0, fillOpacity: 0 }); if (marker.getElement()) marker.getElement().style.pointerEvents = 'none'; } else { if (marker !== activeStationMarker) { marker.setStyle(STATION_DEFAULT_STYLE); if (marker.getElement()) marker.getElement().style.pointerEvents = 'auto'; } } });
-      selectedRoutes.forEach(key => { const itemEl = document.querySelector(`.result-item[data-key="${CSS.escape(key)}"]`); if (itemEl) itemEl.classList.add('active'); });
-      if (selectedRoutes.size === 0) { renderRouteDetail(null); } else if (selectedRoutes.size === 1) { const onlyKey = selectedRoutes.values().next().value; renderRouteDetail(routesMap.get(onlyKey)); } else { const box = document.getElementById('detailBox'); let totalSections = 0; let operators = new Set(); selectedRoutes.forEach(key => { const r = routesMap.get(key); if(r) { totalSections += r.features.length; operators.add(r.operator); } }); box.innerHTML = `<div class="detail-row"><span class="detail-label">选中状态</span><strong style="color:#2563eb">多选路线</strong></div><div class="detail-row"><span class="detail-label">路线数量</span>共 ${selectedRoutes.size} 条路线</div><div class="detail-row"><span class="detail-label">涉及公司</span>${operators.size} 家</div><div class="detail-row"><span class="detail-label">包含区段</span>共 ${totalSections} 个区段</div>`; }
+  if (val === quizCurrentTarget) {
+    clearQuizTimers();
+    quizWaiting=true; quizCorrect++; quizQuestionIndex++;
+    updateQuizHud(); showQuizToast('正确','success',450);
+    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:11,fillColor:'#16a34a',fillOpacity:.95,color:'#ffffff',weight:2},11);
+    if (marker.bringToFront) marker.bringToFront();
+    quizAdvanceTimer=setTimeout(() => {
+      quizAdvanceTimer=null;
+      if (appMode==='quiz' && quizPlaying) { hideQuizToast(); loadNextQuizQuestion(); }
+    },450);
+  } else {
+    const targetAtClick=quizCurrentTarget;
+    if (quizMistakes < QUIZ_MAX_MISTAKES) quizMistakes++;
+    updateQuizHud();
+    showQuizToast(`错误，这是${val}站`,'error',1400);
+    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:11,fillColor:'#ef4444',fillOpacity:.95,color:'#ffffff',weight:2},11);
+    if (marker.bringToFront) marker.bringToFront();
+
+    if (quizMistakes < QUIZ_MAX_MISTAKES) {
+      clearQuizTimers();
+      quizFlashTimer=setTimeout(() => {
+        quizFlashTimer=null;
+        if (appMode==='quiz' && quizPlaying && !quizWaiting && quizCurrentTarget===targetAtClick) refreshMapState();
+      },650);
+    } else {
+      clearQuizTimers();
+      if (!quizWrongAnswers.includes(quizCurrentTarget)) quizWrongAnswers.push(quizCurrentTarget);
+      centerOnTargetStation();
     }
+  }
+}
 
-    function renderRouteDetail(route) { const box = document.getElementById('detailBox'); if (!route) { box.innerHTML = '<p class="muted">点击地图上的铁路线、车站，或点击上方搜索结果查看详情。</p>'; return; } const typeInfo = ROUTE_TYPES[route.type]; box.innerHTML = `<div class="detail-row"><span class="detail-label">路线类型</span><strong style="color:${typeInfo.color}">${typeInfo.label}</strong></div><div class="detail-row"><span class="detail-label">路线名称</span><strong>${route.lineName}</strong></div><div class="detail-row"><span class="detail-label">运营公司</span>${route.operator}</div><div class="detail-row"><span class="detail-label">包含区段</span>共 ${route.features.length} 个区段</div>`; }
-    function renderStationDetail(props) { const box = document.getElementById('detailBox'); const stationName = props.N02_005 || props.station_name || props.name || '未命名车站'; const lineName = props.N02_003 || '-'; const operator = props.N02_004 || '-'; const type = determineRouteType(props); const typeInfo = type ? ROUTE_TYPES[type] : null; box.innerHTML = `<div class="detail-row"><span class="detail-label">类型</span><strong>车站</strong></div><div class="detail-row"><span class="detail-label">车站名称</span><strong>${stationName}</strong></div><div class="detail-row"><span class="detail-label">所属路线</span>${lineName}</div><div class="detail-row"><span class="detail-label">运营公司</span>${operator}</div><div class="detail-row"><span class="detail-label">路线类型</span><strong style="color:${typeInfo ? typeInfo.color : 'inherit'}">${typeInfo ? typeInfo.label : '未知'}</strong></div>`; }
+function showQuizToast(msg,type='info',duration=1800) {
+  const el=$('quiz-toast'); if (!el) return;
+  if (quizToastTimer) clearTimeout(quizToastTimer);
+  el.innerText=msg; el.className='quiz-toast '+type; el.style.display='block';
+  if (duration>0) quizToastTimer=setTimeout(() => { el.style.display='none'; },duration);
+}
+function hideQuizToast() {
+  const el=$('quiz-toast'); if (el) el.style.display='none';
+  if (quizToastTimer) { clearTimeout(quizToastTimer); quizToastTimer=null; }
+}
 
-    function selectSingleRoute(route, { flyToBounds = true } = {}) { if (!route) return; if (!visibleRouteTypes.has(route.type)) return; selectedRoutes.clear(); selectedRoutes.add(route.key); refreshMapState(); if (flyToBounds && route.bounds && route.bounds.isValid()) map.fitBounds(route.bounds.pad(0.15)); if (isMobileView()) closeSidebar(); }
-    function selectStation(marker, props) { selectedRoutes.clear(); refreshMapState(); activeStationMarker = marker; marker.setStyle(STATION_ACTIVE_STYLE); if (marker.bringToFront) marker.bringToFront(); renderStationDetail(props || {}); if (isMobileView()) closeSidebar(); }
-    function searchRoutes({ keyword = '', routeType = '' } = {}) { const kw = keyword.trim().toLowerCase(); const list = []; for (const route of routesMap.values()) { if (!visibleRouteTypes.has(route.type)) continue; const matchType = !routeType || route.type === routeType; const matchKw = !kw || route.lineName.toLowerCase().includes(kw) || route.operator.toLowerCase().includes(kw); if (matchType && matchKw) list.push(route); } list.sort((a, b) => a.lineName.localeCompare(b.lineName, 'ja')); return list; }
+$('searchInput').addEventListener('keydown', e => { if (e.key==='Enter') doSelectAll(); });
+$('searchBtn').addEventListener('click', doSelectAll);
+$('focusModeToggle').addEventListener('change', refreshMapState);
 
-    function renderResultList(routes) { const listEl = document.getElementById('resultList'); const metaEl = document.getElementById('resultMeta'); if (!routesMap.size) { metaEl.textContent = ''; listEl.innerHTML = '<div class="result-item"><span class="result-sub">暂未加载到路线数据</span></div>'; return; } metaEl.textContent = `共 ${routes.length} 条路线`; const slice = routes.slice(0, 100); if (!slice.length) { listEl.innerHTML = '<div class="result-item"><span class="result-sub">没有匹配的路线，请换个关键词或类别。</span></div>'; return; } listEl.innerHTML = slice.map((r) => { const typeInfo = ROUTE_TYPES[r.type]; const isSelected = selectedRoutes.has(r.key); return `<div class="result-item ${isSelected ? 'active' : ''}" data-key="${r.key}"><span>${r.lineName}</span><span class="result-sub">${r.operator} · <span style="color:${typeInfo.color}; font-weight:600">${typeInfo.label}</span></span></div>`; }).join(''); listEl.querySelectorAll('.result-item[data-key]').forEach((el) => { el.addEventListener('click', () => { const r = routesMap.get(el.dataset.key); selectSingleRoute(r, { flyToBounds: true }); }); }); }
+async function boot() {
+  const statusEl=$('statusNote');
+  statusEl.classList.remove('error'); statusEl.style.display='none'; statusEl.innerHTML='';
+  let hasError=false, errorText='', allBounds=null;
+  const isFileProtocol = location.protocol === 'file:';
 
-    function renderLayerControls() { const container = document.getElementById('layerControls'); const items = Array.from(layersRegistry.values()); container.innerHTML = items.map((item) => { const swatch = item.shape === 'dot' ? `<span class="layer-swatch-dot" style="background:${item.color}"></span>` : `<span class="layer-swatch-line" style="background:${item.color}"></span>`; return `<div class="layer-row"><label><input type="checkbox" data-layer-id="${item.id}" ${item.visible ? 'checked' : ''} />${swatch}<span>${item.name}</span></label></div>`; }).join(''); container.querySelectorAll('input[type="checkbox"]').forEach((chk) => { chk.addEventListener('change', (e) => { setLayerVisible(e.target.dataset.layerId, e.target.checked); }); }); }
+  try {
+    const [railLoaded, stationLoaded] = await Promise.all([loadFirstAvailableGeoJson(RAIL_CANDIDATES), loadFirstAvailableGeoJson(STATION_CANDIDATES)]);
 
-    function renderLegend() { const box = document.getElementById('legendBody'); box.innerHTML = Object.entries(ROUTE_TYPES).map(([type, info]) => `<label class="map-legend-row" id="legend-row-${type}"><input type="checkbox" class="legend-checkbox" data-type="${type}" checked /><span class="map-legend-line" style="background:${info.color}"></span><span>${info.label}</span></label>`).join(''); box.querySelectorAll('.legend-checkbox').forEach(chk => { chk.addEventListener('change', (e) => { const type = e.target.dataset.type; const row = document.getElementById(`legend-row-${type}`); if (e.target.checked) { visibleRouteTypes.add(type); row.classList.remove('off'); } else { visibleRouteTypes.delete(type); row.classList.add('off'); selectedRoutes.forEach(key => { const r = routesMap.get(key); if (r && r.type === type) selectedRoutes.delete(key); }); } refreshMapState(); handleFilterChange(); }); }); }
-
-    function initTypeFilter() { const select = document.getElementById('typeFilter'); select.innerHTML = '<option value="">全部铁路类别</option>'; Object.entries(ROUTE_TYPES).forEach(([type, info]) => { const opt = document.createElement('option'); opt.value = type; opt.textContent = info.label; select.appendChild(opt); }); }
-    function handleFilterChange() { const keyword = document.getElementById('searchInput').value; const routeType = document.getElementById('typeFilter').value; renderResultList(searchRoutes({ keyword, routeType })); }
-    function doSelectAll() { const keyword = document.getElementById('searchInput').value; const railType = document.getElementById('typeFilter').value; const list = searchRoutes({ keyword, railType }); if (list.length > 0) { selectedRoutes.clear(); let totalBounds = L.latLngBounds([]); list.forEach(r => { selectedRoutes.add(r.key); if (r.bounds && r.bounds.isValid()) totalBounds.extend(r.bounds); }); refreshMapState(); if (totalBounds.isValid()) map.fitBounds(totalBounds.pad(0.15)); } }
-
-    document.getElementById('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSelectAll(); });
-    document.getElementById('searchBtn').addEventListener('click', doSelectAll);
-    document.getElementById('focusModeToggle').addEventListener('change', () => { refreshMapState(); });
-
-    async function boot() {
-      const statusEl = document.getElementById('statusNote'); statusEl.classList.remove('error'); statusEl.style.display = 'none'; statusEl.innerHTML = '';
-      let hasError = false; let errorText = ''; let allBounds = null; const isFileProtocol = location.protocol === 'file:';
-      try {
-        const [railLoaded, stationLoaded] = await Promise.all([loadFirstAvailableGeoJson(RAIL_CANDIDATES), loadFirstAvailableGeoJson(STATION_CANDIDATES)]);
-        if (railLoaded.data) {
-          buildRouteIndex(railLoaded.data);
-          const railGeoJsonLayer = L.geoJSON(railLoaded.data, {
-            renderer: railRenderer,
-            // 恢复了最普通的 filter，不再强行剔除任何线段
-            filter: (feature) => Boolean(feature && feature.geometry && determineRouteType(feature.properties)),
-            style: getDefaultLineStyle,
-            onEachFeature: (feature, layer) => {
-              const p = feature.properties || {}; const key = getRouteKey(p); const route = routesMap.get(key); allRailPolylines.push(layer);
-              if (route) { if (layer.getBounds) { const b = layer.getBounds(); route.bounds = extendBounds(route.bounds, b); allBounds = extendBounds(allBounds, b); } }
-              layer.bindTooltip(`${p.N02_003 || ''}（${p.N02_004 || ''}）`, { sticky: true });
-              layer.on('click', (e) => { L.DomEvent.stopPropagation(e); selectSingleRoute(route, { flyToBounds: false }); });
-            }
+    if (railLoaded.data) {
+      buildRouteIndex(railLoaded.data);
+      const layer = L.geoJSON(railLoaded.data, {
+        renderer: railRenderer,
+        filter: f => Boolean(f && f.geometry && determineRouteType(f.properties)),
+        style: getLineStyle,
+        onEachFeature: (feature, lyr) => {
+          const p=feature.properties || {};
+          const key=getRouteKey(p), route=routesMap.get(key);
+          allRailPolylines.push(lyr);
+          if (route && lyr.getBounds) {
+            const b=lyr.getBounds();
+            route.bounds=extendBounds(route.bounds,b);
+            allBounds=extendBounds(allBounds,b);
+          }
+          lyr.bindTooltip(`${p.N02_003 || ''}（${p.N02_004 || ''}）`,{sticky:true});
+          lyr.on('click', e => {
+            L.DomEvent.stopPropagation(e);
+            if (appMode==='select') { if (route && visibleRouteTypes.has(route.type)) toggleQuizRouteSelection(route.key); return; }
+            if (appMode==='map') selectSingleRoute(route,{flyToBounds:false});
           });
-          railGeoJsonLayer.addTo(railGroup);
-        } else { hasError = true; errorText += '铁路路线数据读取失败。'; }
-        
-        if (stationLoaded.data) {
-          let stationRendered = 0;
-          (stationLoaded.data.features || []).forEach((feature) => {
-            if (!feature || !feature.geometry) return;
-            const p = feature.properties || {}; 
-            const type = determineRouteType(p); if (!type) return;
-            
-            const gType = feature.geometry.type || 'Unknown'; const isPointLike = gType === 'Point' || gType === 'MultiPoint';
-            let targets = [];
-            if (isPointLike) { const coords = gType === 'Point' ? [feature.geometry.coordinates] : feature.geometry.coordinates; targets = coords.map(c => L.latLng(c[1], c[0])); }
-            else { const center = getFeatureCenter(feature); if (center) targets = [center]; }
-            const stName = p.N02_005 || p.station_name || p.name || '未命名车站'; const rKey = getRouteKey(p);
-            targets.forEach((ll) => {
-              const marker = L.circleMarker(ll, { ...STATION_DEFAULT_STYLE, renderer: stationRenderer }); marker.feature = feature; allStationMarkers.push(marker);
-              marker.bindTooltip(p.N02_003 ? `${stName}（${p.N02_003}）` : stName, { sticky: true });
-              marker.on('click', (e) => { L.DomEvent.stopPropagation(e); selectStation(marker, p); });
-              stationGroup.addLayer(marker); allBounds = extendBounds(allBounds, L.latLngBounds(ll, ll)); stationRendered++;
-            });
-          });
-        } else { hasError = true; errorText += '车站数据读取失败。'; }
-        if (hasError) { if (isFileProtocol) errorText += '\n提示：当前是直接打开文件，浏览器会阻止读取本地数据。请用本地服务器打开（如 Live Server）。'; else errorText += '\n请确认数据文件与网页放在同一目录，文件名是否正确。'; }
-      } catch (err) { hasError = true; errorText += `加载时发生错误：${err.message}`; console.error(err); }
-      if (hasError) { statusEl.innerText = errorText; statusEl.classList.add('error'); } else { statusEl.style.display = 'none'; }
-
-      registerLayer('railroad_section', { name: '铁路路线', color: '#2563eb', shape: 'line', visible: true, layerGroup: railGroup, pane: 'railPane' });
-      registerLayer('station_layer', { name: '车站', color: '#f97316', shape: 'dot', visible: true, layerGroup: stationGroup, pane: 'stationPane' });
-      renderLayerControls(); renderLegend(); initTypeFilter(); renderResultList(searchRoutes());
-      if (allBounds && allBounds.isValid()) map.fitBounds(allBounds.pad(0.05));
-
-      document.getElementById('searchInput').addEventListener('input', handleFilterChange);
-      document.getElementById('typeFilter').addEventListener('change', handleFilterChange);
-      document.getElementById('resetViewBtn').addEventListener('click', () => {
-        document.getElementById('searchInput').value = ''; document.getElementById('typeFilter').value = ''; selectedRoutes.clear();
-        visibleRouteTypes = new Set(Object.keys(ROUTE_TYPES));
-        document.querySelectorAll('.legend-checkbox').forEach(chk => { chk.checked = true; chk.closest('.map-legend-row').classList.remove('off'); });
-        refreshMapState(); renderResultList(searchRoutes());
-        if (allBounds && allBounds.isValid()) map.fitBounds(allBounds.pad(0.05)); else map.setView(INITIAL_VIEW.center, INITIAL_VIEW.zoom);
-        if (isMobileView()) closeSidebar();
+        }
       });
+      layer.addTo(railGroup);
+    } else { hasError=true; errorText+='铁路路线数据读取失败。'; }
+
+    if (stationLoaded.data) {
+      (stationLoaded.data.features || []).forEach(feature => {
+        if (!feature || !feature.geometry) return;
+        const p=feature.properties || {};
+        const type=determineRouteType(p); if (!type) return;
+
+        const gType=feature.geometry.type || 'Unknown';
+        const isPointLike = gType==='Point' || gType==='MultiPoint';
+        let targets=[];
+        if (isPointLike) {
+          const coords = gType==='Point' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+          targets = coords.map(c => L.latLng(c[1],c[0]));
+        } else {
+          const center=getFeatureCenter(feature);
+          if (center) targets=[center];
+        }
+
+        const stName=p.N02_005 || p.station_name || p.name || '未命名车站';
+        const rKey=getRouteKey(p);
+
+        targets.forEach(ll => {
+          const marker=L.circleMarker(ll,{...STATION_DEFAULT_STYLE,renderer:stationRenderer});
+          marker.feature=feature;
+          marker._routeKey=rKey;
+          marker._stationName=stName;
+          marker._lineName=p.N02_003 || '';
+          marker._operator=p.N02_004 || '';
+          marker._tooltipText = p.N02_003 ? `${stName}（${p.N02_003}）` : stName;
+          marker._tooltipBound=false;
+
+          allStationMarkers.push(marker);
+          routeStationCounts.set(rKey,(routeStationCounts.get(rKey) || 0)+1);
+
+          marker.on('click', e => {
+            L.DomEvent.stopPropagation(e);
+            if (appMode==='quiz') { handleQuizStationClick(marker,p); return; }
+            if (appMode==='map') selectStation(marker,p);
+          });
+
+          stationGroup.addLayer(marker);
+          allBounds=extendBounds(allBounds,L.latLngBounds(ll,ll));
+        });
+      });
+    } else { hasError=true; errorText+='车站数据读取失败。'; }
+
+    if (hasError) {
+      if (isFileProtocol) errorText += '\n提示：当前是直接打开文件，浏览器会阻止读取本地数据。请用本地服务器打开（如 Live Server）。';
+      else errorText += '\n请确认数据文件与网页放在同一目录，文件名是否正确。';
     }
-    boot();
-  </script>
+  } catch (err) {
+    hasError=true; errorText+=`加载时发生错误：${err.message}`; console.error(err);
+  }
+
+  if (hasError) { statusEl.innerText=errorText; statusEl.classList.add('error'); }
+  else statusEl.style.display='none';
+
+  registerLayer('railroad_section',{name:'铁路路线',color:'#2563eb',shape:'line',visible:true,layerGroup:railGroup,pane:'railPane'});
+  registerLayer('station_layer',{name:'车站',color:'#f97316',shape:'dot',visible:true,layerGroup:stationGroup,pane:'stationPane'});
+
+  renderLayerControls(); renderLegend(); initTypeFilter(); renderResultList(searchRoutes());
+  if (allBounds && allBounds.isValid()) map.fitBounds(allBounds.pad(.05));
+
+  setStationTooltipsEnabled(true);
+  updateModeUI();
+
+  $('searchInput').addEventListener('input', handleFilterChange);
+  $('typeFilter').addEventListener('change', handleFilterChange);
+
+  $('resetViewBtn').addEventListener('click', () => {
+    if (appMode !== 'map') return;
+    $('searchInput').value=''; $('typeFilter').value=''; selectedRoutes.clear();
+    visibleRouteTypes=new Set(Object.keys(ROUTE_TYPES));
+    document.querySelectorAll('.legend-checkbox').forEach(chk => { chk.checked=true; chk.closest('.map-legend-row').classList.remove('off'); });
+    refreshMapState();
+    renderResultList(searchRoutes());
+    if (allBounds && allBounds.isValid()) map.fitBounds(allBounds.pad(.05));
+    else map.setView(INITIAL_VIEW.center,INITIAL_VIEW.zoom);
+    if (isMobileView()) closeSidebar();
+  });
+}
+
+boot();
+</script>
 </body>
 </html>
