@@ -73,6 +73,9 @@ html,body,.app-shell{width:100%;height:100%;margin:0;padding:0;overflow:hidden;f
 .hud-target{font-size:20px;font-weight:800;color:#0f766e}
 .hud-stats{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;white-space:nowrap}
 .hud-divider{width:1px;height:22px;background:rgba(203,213,225,.9)}
+.hud-actions{display:flex;gap:6px;flex-wrap:nowrap}
+.hud-btn{padding:5px 9px;border:1px solid #cbd5e1;border-radius:6px;background:rgba(248,250,252,.9);color:#1e293b;font-size:12px;cursor:pointer;white-space:nowrap}
+.hud-btn:hover{background:#e2e8f0}
 .quiz-toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;padding:10px 22px;border-radius:12px;font-size:15px;font-weight:700;z-index:1200;display:none;pointer-events:none;text-align:center;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quiz-toast.success{background:rgba(22,163,74,.94)}
 .quiz-toast.error{background:rgba(220,38,38,.94)}
@@ -175,6 +178,11 @@ html,body,.app-shell{width:100%;height:100%;margin:0;padding:0;overflow:hidden;f
         <span>·</span>
         <span id="hudMistakes">失误 0/2</span>
       </div>
+      <div class="hud-divider"></div>
+      <div class="hud-actions">
+        <button class="hud-btn" onclick="restartCurrentQuiz()">重新开始</button>
+        <button class="hud-btn" onclick="backToQuizSelect()">重新选线</button>
+      </div>
     </div>
     <div class="map-legend" id="mapLegend">
       <div class="map-legend-title">铁路类别</div>
@@ -190,25 +198,33 @@ html,body,.app-shell{width:100%;height:100%;margin:0;padding:0;overflow:hidden;f
     <p style="font-size:18px;margin:18px 0"><span>最终成绩：</span><span id="qz-final-score" style="color:#008751;font-weight:700">(0/0)</span></p>
     <button class="btn btn-review" id="qz-review-btn" onclick="reviewQuizWrongAnswers()" style="display:none">回顾错题</button>
     <button class="btn btn-restart" onclick="restartCurrentQuiz()">重新开始</button>
+    <button class="btn" style="background:#334155" onclick="backToQuizSelect()">重新选线</button>
   </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+// 清理误粘在 body 顶层的裸文本节点
+Array.from(document.body.childNodes).forEach(n => {
+  if (n.nodeType === Node.TEXT_NODE && n.textContent.trim()) {
+    n.parentNode.removeChild(n);
+  }
+});
+
 const $ = id => document.getElementById(id);
 const INITIAL_VIEW = { center: [36.2, 138.2], zoom: 5 };
 const RAIL_CANDIDATES = ['./N02-23_RailroadSection.geojson','./N02-23_RailroadSection.json'];
 const STATION_CANDIDATES = ['./N02-23_Station.geojson','./N02-23_Station.json'];
 
 const ROUTE_TYPES = {
-  shinkansen:{label:'新干线',color:'#dc2626',weight:6},
-  jr:{label:'JR在来线',color:'#16a34a',weight:6},
-  private:{label:'民营铁道',color:'#2563eb',weight:6},
-  public:{label:'公营铁道',color:'#0891b2',weight:6},
-  third_sector:{label:'第三部门铁道',color:'#7c3aed',weight:6},
-  monorail:{label:'单轨/新交通',color:'#db2777',weight:6},
-  tram:{label:'路面电车（轨道）',color:'#ea580c',weight:6},
-  cable:{label:'钢索铁道（缆车）',color:'#b45309',weight:5}
+  shinkansen:{label:'新干线',color:'#dc2626',weight:9},
+  jr:{label:'JR在来线',color:'#16a34a',weight:9},
+  private:{label:'民营铁道',color:'#2563eb',weight:9},
+  public:{label:'公营铁道',color:'#0891b2',weight:9},
+  third_sector:{label:'第三部门铁道',color:'#7c3aed',weight:9},
+  monorail:{label:'单轨/新交通',color:'#db2777',weight:9},
+  tram:{label:'路面电车（轨道）',color:'#ea580c',weight:9},
+  cable:{label:'钢索铁道（缆车）',color:'#b45309',weight:8}
 };
 
 function determineRouteType(p) {
@@ -220,8 +236,11 @@ function determineRouteType(p) {
 
   if (op.includes('近畿日本鉄道') && (ln.includes('けいはんな') || ln.includes('東大阪') || (ln.includes('生駒') && c1 === '21'))) return 'private';
   if (op.includes('伊予鉄道') && (ln.includes('城北') || ln.includes('松山市内'))) return 'tram';
+  if (op.includes('スカイレール') || ln.includes('スカイレール') || ln.includes('瀬野線') || ln.includes('広島短距離交通')) return 'monorail';
   if (op.includes('三陸') || ln.includes('リアス') || ln.includes('三陸')) return 'third_sector';
   if (c2 === '1') return 'shinkansen';
+
+  if (op.includes('札幌市') && (ln.includes('山鼻') || ln.includes('都心') || ln.includes('1号線') || ln.includes('1号线'))) return 'tram';
 
   const publicNames = ['大阪市高速電気軌道','大阪市交通局','札幌市交通局','札幌市','京都市交通局','名古屋市交通局','神戸市交通局','福岡市交通局','横浜市交通局','東京地下鉄','東京メトロ','東京都交通局'];
   if (publicNames.some(k => op.includes(k))) {
@@ -246,10 +265,10 @@ function determineRouteType(p) {
   return 'private';
 }
 
-const ACTIVE_LINE_STYLE = { color:'#f59e0b', weight:12, opacity:1 };
-const STATION_DEFAULT_STYLE = { radius:8, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
-const STATION_ACTIVE_STYLE = { radius:14, fillColor:'#facc15', color:'#b45309', weight:2, opacity:1, fillOpacity:1 };
-const QUIZ_STATION_STYLE = { radius:9, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
+const ACTIVE_LINE_STYLE = { color:'#f59e0b', weight:15, opacity:1 };
+const STATION_DEFAULT_STYLE = { radius:11, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
+const STATION_ACTIVE_STYLE = { radius:18, fillColor:'#facc15', color:'#b45309', weight:2, opacity:1, fillOpacity:1 };
+const QUIZ_STATION_STYLE = { radius:11, fillColor:'#f97316', color:'#ffffff', weight:1.5, opacity:1, fillOpacity:1 };
 const QUIZ_MAX_MISTAKES = 2;
 
 const isMobileView = () => window.matchMedia('(max-width: 768px)').matches;
@@ -434,7 +453,7 @@ function refreshMapState() {
   const activeSet = isMap ? selectedRoutes : quizSelectedRouteKeys;
   const hasSel = activeSet.size > 0;
 
-  if (activeStationMarker) { applyMarker(activeStationMarker, STATION_DEFAULT_STYLE, 8); activeStationMarker = null; }
+  if (activeStationMarker) { applyMarker(activeStationMarker, STATION_DEFAULT_STYLE, 11); activeStationMarker = null; }
 
   allRailPolylines.forEach(lyr => {
     const p = lyr.feature.properties || {};
@@ -445,7 +464,7 @@ function refreshMapState() {
     if (!vis) { hideLine(lyr); return; }
 
     if (isQuiz) {
-      const base = getLineStyle(lyr.feature) || { color:'#2563eb', weight:4, opacity:.85 };
+      const base = getLineStyle(lyr.feature) || { color:'#2563eb', weight:9, opacity:.85 };
       if (sel) { lyr.setStyle(base); if (lyr.bringToFront) lyr.bringToFront(); }
       else if (focus) hideLine(lyr);
       else lyr.setStyle(base);
@@ -473,14 +492,14 @@ function refreshMapState() {
     const sel = activeSet.has(key);
 
     if (isQuiz) {
-      if (sel) applyMarker(m, QUIZ_STATION_STYLE, 9);
+      if (sel) applyMarker(m, QUIZ_STATION_STYLE, 11);
       else hideMarker(m);
       return;
     }
 
     const hide = !vis || (focus && hasSel && !sel);
     if (hide) hideMarker(m);
-    else applyMarker(m, STATION_DEFAULT_STYLE, 8);
+    else applyMarker(m, STATION_DEFAULT_STYLE, 11);
   });
 
   updateStationPaneVisibility();
@@ -529,7 +548,7 @@ function selectStation(marker, props) {
   selectedRoutes.clear();
   refreshMapState();
   activeStationMarker = marker;
-  applyMarker(marker, STATION_ACTIVE_STYLE, 14);
+  applyMarker(marker, STATION_ACTIVE_STYLE, 18);
   if (marker.bringToFront) marker.bringToFront();
   renderStationDetail(props || {});
   if (isMobileView()) closeSidebar();
@@ -695,6 +714,7 @@ function enterQuizSelectMode() {
   clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
   selectedRoutes.clear();
   appMode = 'select'; quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  quizWrongAnswers=[]; quizAllQuestions=[]; quizQuestions=[];
   for (const k of [...quizSelectedRouteKeys]) {
     if (!routesMap.has(k) || (routeStationCounts.get(k) || 0) <= 0) quizSelectedRouteKeys.delete(k);
   }
@@ -707,6 +727,7 @@ function enterQuizSelectMode() {
 function exitQuizToMap() {
   clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
   quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  quizWrongAnswers=[]; quizAllQuestions=[]; quizQuestions=[];
   appMode='map'; selectedRoutes.clear();
   setStationTooltipsEnabled(true);
   updateModeUI();
@@ -718,6 +739,7 @@ function exitQuizToMap() {
 function backToQuizSelect() {
   clearQuizTimers(); hideQuizToast(); $('qz-gameover-modal').style.display='none';
   quizPlaying=false; quizWaiting=false; quizCurrentTarget='';
+  quizWrongAnswers=[]; quizAllQuestions=[]; quizQuestions=[];
   appMode='select';
   setStationTooltipsEnabled(false);
   updateModeUI();
@@ -800,31 +822,63 @@ function restartCurrentQuiz() {
 }
 
 function reviewQuizWrongAnswers() {
-  $('qz-gameover-modal').style.display='none'; hideQuizToast();
+  if (!quizWrongAnswers.length) return;
+  const reviewQuestions = [...new Set(quizWrongAnswers)];
+  quizWrongAnswers = [];
+  quizAllQuestions = reviewQuestions;
+  quizQuestions = [...reviewQuestions].sort(() => .5 - Math.random());
+  quizTotal = quizQuestions.length;
+  quizQuestionIndex = 0;
+  quizCorrect = 0;
+  quizMistakes = 0;
+  quizWaiting = false;
+  quizPlaying = true;
+  quizCurrentTarget = '';
+  $('qz-gameover-modal').style.display='none';
+  hideQuizToast();
+  appMode = 'quiz';
+  setStationTooltipsEnabled(false);
+  updateModeUI();
   refreshMapState();
-  const bounds=L.latLngBounds([]);
-  allStationMarkers.forEach(m => {
-    if (quizSelectedRouteKeys.has(m._routeKey) && quizWrongAnswers.includes(m._stationName)) {
-      applyMarker(m,{...QUIZ_STATION_STYLE,radius:12,fillColor:'#dc2626',fillOpacity:.95,color:'#ffffff',weight:2},12);
-      if (m.bringToFront) m.bringToFront();
-      bounds.extend(m.getLatLng());
-    }
-  });
-  if (bounds.isValid()) map.fitBounds(bounds,{maxZoom:13,padding:[50,50],animate:true});
+  loadNextQuizQuestion();
 }
 
 function centerOnTargetStation() {
-  const targets = allStationMarkers.filter(m => quizSelectedRouteKeys.has(m._routeKey) && m._stationName === quizCurrentTarget);
+  let targets = allStationMarkers.filter(m =>
+    quizSelectedRouteKeys.has(m._routeKey) && m._stationName === quizCurrentTarget
+  );
+  if (!targets.length) {
+    targets = allStationMarkers.filter(m => m._stationName === quizCurrentTarget);
+  }
   if (!targets.length) return;
+
   refreshMapState();
-  const bounds=L.latLngBounds([]);
+
+  const mapCenter = map.getCenter();
+  let targetMarker = targets[0];
+  let bestDist = mapCenter.distanceTo(targetMarker.getLatLng());
+  for (let i = 1; i < targets.length; i++) {
+    const d = mapCenter.distanceTo(targets[i].getLatLng());
+    if (d < bestDist) {
+      bestDist = d;
+      targetMarker = targets[i];
+    }
+  }
+
   targets.forEach(m => {
-    applyMarker(m,{...QUIZ_STATION_STYLE,radius:13,fillColor:'#facc15',color:'#b45309',weight:2.5},13);
+    applyMarker(
+      m,
+      { ...QUIZ_STATION_STYLE, radius: 16, fillColor: '#facc15', color: '#b45309', weight: 2.5 },
+      16
+    );
     if (m.bringToFront) m.bringToFront();
-    bounds.extend(m.getLatLng());
   });
-  if (targets.length===1) map.setView(targets[0].getLatLng(),Math.max(map.getZoom(),13),{animate:true});
-  else if (bounds.isValid()) map.fitBounds(bounds,{maxZoom:13,padding:[50,50],animate:true});
+
+  const targetLatLng = targetMarker.getLatLng();
+  const targetZoom = 13; // 图二尺度；嫌稍近可改 12，嫌稍远可改 14
+
+  if (typeof map.stop === 'function') map.stop();
+  map.setView(targetLatLng, targetZoom, { animate: false });
 }
 
 function handleQuizStationClick(marker, props) {
@@ -836,7 +890,7 @@ function handleQuizStationClick(marker, props) {
     clearQuizTimers();
     quizWaiting=true; quizCorrect++; quizQuestionIndex++;
     updateQuizHud(); showQuizToast('正确','success',450);
-    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:11,fillColor:'#16a34a',fillOpacity:.95,color:'#ffffff',weight:2},11);
+    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:14,fillColor:'#16a34a',fillOpacity:.95,color:'#ffffff',weight:2},14);
     if (marker.bringToFront) marker.bringToFront();
     quizAdvanceTimer=setTimeout(() => {
       quizAdvanceTimer=null;
@@ -847,7 +901,7 @@ function handleQuizStationClick(marker, props) {
     if (quizMistakes < QUIZ_MAX_MISTAKES) quizMistakes++;
     updateQuizHud();
     showQuizToast(`错误，这是${val}站`,'error',1400);
-    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:11,fillColor:'#ef4444',fillOpacity:.95,color:'#ffffff',weight:2},11);
+    applyMarker(marker,{...QUIZ_STATION_STYLE,radius:14,fillColor:'#ef4444',fillOpacity:.95,color:'#ffffff',weight:2},14);
     if (marker.bringToFront) marker.bringToFront();
 
     if (quizMistakes < QUIZ_MAX_MISTAKES) {
