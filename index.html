@@ -234,6 +234,10 @@ function determineRouteType(p) {
   const op = String(p.N02_004 || '').trim();
   const ln = String(p.N02_003 || '').trim();
 
+  if (op.includes('京阪電気鉄道') && (ln.includes('京津') || ln.includes('石山坂本'))) {
+    return 'private';
+  }
+
   if (op.includes('近畿日本鉄道') && (ln.includes('けいはんな') || ln.includes('東大阪') || (ln.includes('生駒') && c1 === '21'))) return 'private';
   if (op.includes('伊予鉄道') && (ln.includes('城北') || ln.includes('松山市内'))) return 'tram';
   if (op.includes('スカイレール') || ln.includes('スカイレール') || ln.includes('瀬野線') || ln.includes('広島短距離交通')) return 'monorail';
