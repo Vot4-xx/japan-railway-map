@@ -244,7 +244,7 @@ function determineRouteType(p) {
   if (op.includes('三陸') || ln.includes('リアス') || ln.includes('三陸')) return 'third_sector';
   if (c2 === '1') return 'shinkansen';
 
-  if (op.includes('札幌市') && (ln.includes('山鼻') || ln.includes('都心') || ln.includes('1号線') || ln.includes('1号线'))) return 'tram';
+  if (op.includes('札幌市') && (ln.includes('山鼻') || ln.includes('都心') || ln.includes('1条線') || ln.includes('1号线'))) return 'tram';
 
   const publicNames = ['大阪市高速電気軌道','大阪市交通局','札幌市交通局','札幌市','京都市交通局','名古屋市交通局','神戸市交通局','福岡市交通局','横浜市交通局','東京地下鉄','東京メトロ','東京都交通局'];
   if (publicNames.some(k => op.includes(k))) {
